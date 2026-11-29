@@ -4,6 +4,20 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **Quieter side panes** - Panes 1 and 4 carry less chrome; every fact and action is still there.
+  - Section names (tabs, files, features; tasks, plans, log, jobs) sit in the pane's frame line, each in its own notch; `[` and `]` step through them in both panes, and a narrow pane shows initials.
+  - Rules are drawn between groups only, not between rows, and labels are lowercase.
+  - Tab rows show name and lamp at rest; the other marks appear on the selected or hovered row.
+  - The workspace terminal is a plain first row: `master drives 1 of 10`, with `changes` and `open` on hover or focus.
+  - The tabs footer shows only while a tab needs you or a run stopped; the marks legend moved to the `?` key.
+  - Files header is one row: search, `md` and `git`. Collapse-all is on `X` and in the tree's new right-click menu; sync shows only when file watching is off.
+  - The task composer is one line at rest and grows as you type, up to 8 lines; hints and `plan contexts` show while it has focus.
+  - A task's plan is one action at the end of its title line; the file name is in its tooltip.
+  - Log views and scope share one row; scope is one menu.
+  - The plans row reads `new plan in <project>`; the constant "all repos" and "all tabs" captions moved to the section tooltips.
+
 ## [0.49.0] - 2026-11-29
 
 ### Added

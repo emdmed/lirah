@@ -276,7 +276,7 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
             rows={1}
             placeholder="+ add a task…"
             aria-label="New task"
-            className="min-h-0 flex-1 resize-none px-2.5 py-1.5 text-xs leading-[18px]"
+            className="min-h-0 flex-1 resize-none px-2.5 py-1.5 text-xs leading-[18px] overflow-x-hidden placeholder:whitespace-nowrap"
           />
           {/* Either name selects its list. */}
           <div className="flex h-[30px] shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">

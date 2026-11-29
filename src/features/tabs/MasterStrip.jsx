@@ -63,7 +63,8 @@ export function MasterStrip() {
         className="min-w-0 truncate tabular-nums text-muted-foreground"
         title={`${busy} of the ${n} ${n === 1 ? 'tab' : 'tabs'} it drives ${busy === 1 ? 'is' : 'are'} working`}
       >
-        <span aria-hidden="true">drives {busy} of {n}</span>
+        {/* Not started, it drives nothing: the row has room for that word only. */}
+        {master && <span aria-hidden="true">drives {busy} of {n}</span>}
         <span className="sr-only">workspace terminal, drives {drives}{master && !live ? ', idle' : ''}</span>
       </span>
       {/* The lamp and lit crown carry live state; its word is for readers only. */}
@@ -71,8 +72,8 @@ export function MasterStrip() {
         {live && <Lamp state={live.lamp} blink={live.blink} />}
         {word && <span className={cn('truncate', live && 'sr-only')}>{word}</span>}
       </span>
-      {/* Opacity, not visibility, so Tab still reaches the keys and reveals them. */}
-      <span className={cn('flex shrink-0 items-center gap-2', !showing && 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100')}>
+      {/* Opacity and zero width, not visibility: Tab still reaches the keys, and at rest they leave the row to its facts. */}
+      <span className={cn('flex shrink-0 items-center gap-2', !showing && 'max-w-0 overflow-hidden opacity-0 group-hover:max-w-none group-hover:opacity-100 group-focus-within:max-w-none group-focus-within:opacity-100')}>
       <PanelButton
         onClick={() => dialog.open('workspaceChanges', {}, null)}
         title="This week's changes of every tab in the workspace"
