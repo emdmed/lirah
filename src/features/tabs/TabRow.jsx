@@ -51,8 +51,12 @@ function AutoCommitMark({ stage }) {
 // Room left of the diff's zero tick: a −99 printed at its span end (7 + 5 + 20px).
 const DIFF_LEFT = 32;
 
+// At rest a row shows its lamp and diff; the other marks keep their slots and
+// show under the pointer, on the cursor row and on the current tab.
+const REVEAL = 'invisible group-hover:visible group-focus-within:visible';
+
 /** The row's right-hand readout: uncommitted lines, the context moon, the lamp. */
-function Readout({ info, contextFill, autoCommit, lamp, label, onDiff }) {
+function Readout({ info, contextFill, autoCommit, lamp, label, onDiff, quiet }) {
   let diff = null;
   if (autoCommit && autoCommit !== 'done') {
     diff = <AutoCommitMark stage={autoCommit} />;
@@ -77,7 +81,7 @@ function Readout({ info, contextFill, autoCommit, lamp, label, onDiff }) {
       {/* Bars start at the slot's left edge with a fixed reserve, so every row's
           zero tick sits at one x; the slot fits up to −99 / +999 before it grows. */}
       <span className="inline-flex min-w-[84px] items-center justify-start @max-[300px]:hidden">{diff}</span>
-      <span className="inline-flex w-3 justify-center @max-[220px]:hidden">
+      <span className={cn('inline-flex w-3 justify-center @max-[220px]:hidden', quiet && REVEAL)}>
         {contextFill != null && <ContextMoon ratio={contextFill} />}
       </span>
       {/* 15px slot: the lamp's reticle reaches 4px past its 7px box. */}
@@ -192,7 +196,7 @@ export const TabRow = memo(function TabRow({
   // The row's actions behind one button in a slot that is always there, so
   // hovering never moves the readout or rewraps the name.
   const rowMenu = (
-    <span className={cn('inline-flex shrink-0', !roleMenuOpen && 'invisible group-hover:visible group-focus-within:visible')}>
+    <span className={cn('inline-flex shrink-0', !roleMenuOpen && REVEAL)}>
       <RowMenu
         tab={tab}
         name={name}
@@ -307,7 +311,7 @@ export const TabRow = memo(function TabRow({
         <span className="ml-auto flex shrink-0 items-center gap-2">
           {rowMenu}
           {/* Fixed slots, empty or not, so the counts line up down the pane like the readout. */}
-          <span className="inline-flex w-8 shrink-0 justify-end @max-[380px]:hidden">
+          <span className={cn('inline-flex w-8 shrink-0 justify-end @max-[380px]:hidden', !active && REVEAL)}>
           {pendingPlans > 0 && (
             <RowAction
               tabIndex={-1}
@@ -322,7 +326,7 @@ export const TabRow = memo(function TabRow({
             </RowAction>
           )}
           </span>
-          <span className="inline-flex w-8 shrink-0 justify-end @max-[380px]:hidden">
+          <span className={cn('inline-flex w-8 shrink-0 justify-end @max-[380px]:hidden', !active && !worktreeMenuOpen && REVEAL)}>
             <WorktreeMenu tab={tab} worktrees={info?.worktrees} open={worktreeMenuOpen} onOpenChange={onWorktreeMenu} onReview={actions.reviewWorktree} onMerge={actions.mergeWorktree} onDelete={actions.deleteWorktree} />
           </span>
           <Readout
@@ -332,6 +336,7 @@ export const TabRow = memo(function TabRow({
             lamp={activityLamp(activity.kind, queued)}
             label={activity.label}
             onDiff={() => actions.reviewChanges(tab)}
+            quiet={!active}
           />
           {/* Rows unfold only on request, so the list never jumps. */}
           <RowAction
@@ -345,7 +350,7 @@ export const TabRow = memo(function TabRow({
             className={cn(
               '-mr-1 inline-flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground',
               // A folded row shows its fold key only under the pointer or the cursor; the slot stays.
-              compact && !active && 'invisible group-hover:visible group-focus-within:visible',
+              compact && !active && REVEAL,
             )}
           >
             {compact ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
