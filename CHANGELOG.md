@@ -4,6 +4,10 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Atlas themes** - Two new themes styled after an 18th-century star atlas: **Atlas** (light: aged paper, iron-gall ink, Prussian blue lines, vermilion for live work) and **Atlas Night** (dark Prussian-blue panes with gold-leaf lines on a dark leather background). Legends are set in serif capitals, pane numbers in old-style figures, and each pane carries a faint plate mark that becomes a double rule when it has focus. Other themes are unchanged.
+
 ## [0.48.0] - 2026-11-26
 
 ### Added

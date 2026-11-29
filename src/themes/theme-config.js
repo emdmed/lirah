@@ -1528,16 +1528,17 @@ export const themes = {
 };
 
 // The royal crafts: each a flat panel whose character is its frame, ground and
-// desk (index.css, data-material). All take gilt fittings.
-const royal = ({ name, type = 'dark', terminal, desk, deskInk, panel, card, raised, well, ink, muted, accent, border, lamp, ok, warn, fault, material, folder, gitAdded, gitDeleted }) => ({
+// desk (index.css, data-material). Gilt fittings unless a theme sets trim.
+const royal = ({ name, type = 'dark', terminal, desk, deskInk, panel, card, raised, well, ink, muted, accent, border, lamp, ok, warn, fault, material, trim = 'gilt', engraving, folder, gitAdded, gitDeleted }) => ({
   name,
   type,
   terminal,
   ui: {
     gutter: desk,
     gutterForeground: deskInk,
-    trim: 'gilt',
+    trim,
     material,
+    engraving,
     background: panel,
     foreground: ink,
     card,
@@ -1639,6 +1640,41 @@ themes.makie = royal({
   ink: '#efe6d6', muted: '#a39888', accent: '#cdbfa8', border: 'hsl(40 22% 28%)',
   lamp: '#d8ad4f', ok: '#a9cf9c', warn: '#e78f56', fault: '#e25d4f',
   folder: '41 60% 62%', gitAdded: '105 35% 70%', gitDeleted: '6 72% 68%',
+});
+
+// Atlas: an 18th-century star atlas. Engraved plates on aged paper in iron-gall
+// ink, hand-coloured in Prussian blue, with vermilion for the one live thing.
+// No gilt: the plate mark is the fitting (index.css, data-material="atlas").
+themes.atlas = royal({
+  name: 'Atlas', type: 'light', material: 'atlas', trim: null, engraving: '#1f3f66',
+  terminal: {
+    foreground: '#2b2118', background: '#f3e9cf', cursor: '#b0361f', cursorAccent: '#f3e9cf',
+    selectionBackground: '#e1d2ab', selectionForeground: '#2b2118',
+    black: '#2b2118', red: '#a3301c', green: '#3f6b2e', yellow: '#85600f', blue: '#1f3f66', magenta: '#7a3560', cyan: '#2a6a6e', white: '#d9c9a2',
+    brightBlack: '#6f5e47', brightRed: '#c0482c', brightGreen: '#55803f', brightYellow: '#9c7418', brightBlue: '#33598a', brightMagenta: '#94487a', brightCyan: '#3a8287', brightWhite: '#f7efdb',
+  },
+  desk: '#e3d3ae', deskInk: '#1f3f66',
+  panel: '#efe3c4', card: '#e9dbb9', raised: '#e6d8b5', well: '#f7efdb',
+  ink: '#2b2118', muted: '#6b5a43', accent: '#1f3f66', border: 'hsl(38 30% 64%)',
+  lamp: '#b0361f', ok: '#2f5a24', warn: '#8a5a12', fault: '#6e2216',
+  folder: '38 45% 38%', gitAdded: '100 40% 31%', gitDeleted: '9 70% 38%',
+});
+
+// Atlas Night: the atlas's night plates, deep Prussian-blue panes on a dark
+// leather desk, parchment ink and gold-leaf engraving (vermilion stays the lamp).
+themes['atlas-night'] = royal({
+  name: 'Atlas Night', material: 'atlas', trim: null, engraving: '#c9a85c',
+  terminal: {
+    foreground: '#ecdfc2', background: '#121c33', cursor: '#ee7a52', cursorAccent: '#121c33',
+    selectionBackground: '#25355a', selectionForeground: '#ecdfc2',
+    black: '#22314f', red: '#ec8a72', green: '#a9c99a', yellow: '#e3be6e', blue: '#9fb6d6', magenta: '#d2a2c4', cyan: '#93c8c4', white: '#d8ccb0',
+    brightBlack: '#8a90a4', brightRed: '#f4a68f', brightGreen: '#c2dcb4', brightYellow: '#efd28e', brightBlue: '#bccde6', brightMagenta: '#e2bfd6', brightCyan: '#b2ddd9', brightWhite: '#f8f0dc',
+  },
+  desk: '#1a140e', deskInk: '#c9a85c',
+  panel: '#15213a', card: '#1a2843', raised: '#1f2f4d', well: '#0d1628',
+  ink: '#ecdfc2', muted: '#a9a08a', accent: '#d0c3a3', border: 'hsl(40 20% 32%)',
+  lamp: '#ee7a52', ok: '#a9c99a', warn: '#e3a85a', fault: '#e8655a',
+  folder: '40 45% 66%', gitAdded: '100 32% 70%', gitDeleted: '8 75% 68%',
 });
 
 // Rivendell on a pale silver-stone desk, in its own ink (see ThemeContext); the

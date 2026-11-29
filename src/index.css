@@ -97,6 +97,14 @@
   font-style: italic;
   font-display: swap;
 }
+/* Roman caps for the Atlas legends (data-material="atlas"). */
+@font-face {
+  font-family: 'Spectral';
+  src: url('/fonts/Spectral-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
 
 @custom-variant dark (&:is(.dark *));
 
@@ -413,6 +421,39 @@ select option { background-color: var(--ins-raised); color: var(--color-foregrou
 /* The negoro desk is dark: gilt printed on it stays bright. */
 :root[data-material="lacquer"] :is(.ins-pane-legend, .tui-pane-info, .chassis-rail) { --ins-lamp: var(--color-lamp); }
 :root[data-material="lacquer"] .tui-pane:is(:focus-within, .terminal-live)::before { color: var(--color-lamp); }
+/* Atlas (Atlas, Atlas Night): engraved plates printed on aged paper, as in an
+   18th-century star atlas. Legends in roman caps and lines in the theme's
+   engraving ink (ui.engraving); each pane carries its plate mark, a faint
+   hairline at its edge, which focus turns into a double rule. Both are drawn
+   inside the pane: side columns clip anything that spills past it. */
+:root[data-material="atlas"] {
+  --font-legend: var(--font-name);
+  --legend-weight: 500;
+  --legend-tracking: 0.08em;
+  --ins-legend: var(--color-engraving);
+}
+:root[data-material="atlas"] .tui-pane:not(.tui-float, .tui-dialog) { --plate-face: var(--ins-panel); }
+:root[data-material="atlas"] .tui-pane.tui-pane-screen { --plate-face: var(--ins-glass); }
+:root[data-material="atlas"] .tui-pane:not(.tui-float, .tui-dialog)::after {
+  border-color: color-mix(in srgb, var(--ins-desk-ink) 35%, var(--ins-gutter));
+}
+:root[data-material="atlas"] .tui-pane:is(:focus-within, .terminal-live):not(.tui-float, .tui-dialog)::after {
+  border-color: var(--ins-desk-ink);
+  box-shadow: inset 0 0 0 2px var(--plate-face), inset 0 0 0 3px var(--color-engraving);
+}
+/* Plates are flat printed paper: the guilloché and scene settings don't draw on them. */
+:root[data-material="atlas"]:is([data-guilloche], [data-scene]) .tui-pane:not(.tui-float, .tui-dialog, .tui-pane-screen)::after {
+  background-image: none;
+}
+/* Atlas Night's desk is dark: vermilion printed on it stays bright. */
+:root[data-material="atlas"][data-theme="dark"] :is(.ins-pane-legend, .tui-pane-info, .chassis-rail) { --ins-lamp: var(--color-lamp); }
+:root[data-material="atlas"][data-theme="dark"] .tui-pane:is(:focus-within, .terminal-live)::before { color: var(--color-lamp); }
+/* Pane numbers set like plate numbers: old-style figures in the name face. */
+:root[data-material="atlas"] .ins-pane-key {
+  font-family: var(--font-name);
+  font-variant-numeric: oldstyle-nums;
+  font-size: 13px;
+}
 /* Desk patterns: laid paper, partridge-eye, sparse dust. One fixed sheet, as
    with Shire's marble, so it runs on unbroken behind legends and gutters. */
 :root[data-material="leather"] {
