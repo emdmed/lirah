@@ -11,7 +11,8 @@ import { PaneLegend, stepSection } from "./instrument/PaneLegend";
 import { useRowCursor } from "../hooks/useRowCursor";
 import { useSetting } from "../features/settings/settingsStore";
 import { TabButton } from "./instrument/TabButton";
-import { ChevronLeft, ChevronRight, Files, Terminal } from "@/components/icons";
+import { ChevronLeft, ChevronRight, CollapseAll, Files, Terminal } from "@/components/icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { PanelButton } from "./instrument/PanelButton";
 import { Keycap } from "./instrument/Keycap";
 import { MasterStrip } from "../features/tabs/MasterStrip";
@@ -147,6 +148,9 @@ export const LeftSidebar = memo(function LeftSidebar({
   // While md or git filtering is on, the legend reads `N of M`.
   const filtering = viewMode === 'tree' && (showMarkdownOnly || showGitChangesOnly);
 
+  // Where the tree's right-click menu opens; null while closed.
+  const [treeMenuAt, setTreeMenuAt] = useState(null);
+
   const focusSearch = useCallback(() => searchInputRef?.current?.focus(), [searchInputRef]);
   const { containerRef: rowsRef, registerList, onKeyDown: onRowsKeyDown, onBlur: onRowsBlur, cursorIndex, rowCount } =
     useRowCursor({
@@ -193,7 +197,6 @@ export const LeftSidebar = memo(function LeftSidebar({
             showSearch={viewMode === 'tree'}
             searchInputRef={searchInputRef}
             onSyncTree={loadTreeData}
-            onCollapseAll={collapseAllFolders}
             treeLoading={treeLoading}
             showGitChangesOnly={showGitChangesOnly}
             onToggleGitFilter={handleToggleGitFilter}
@@ -213,6 +216,10 @@ export const LeftSidebar = memo(function LeftSidebar({
               data-pane-focus
               onKeyDown={onRowsKeyDown}
               onBlur={onRowsBlur}
+              onContextMenu={viewMode === 'tree' ? (e) => {
+                e.preventDefault();
+                setTreeMenuAt({ left: e.clientX, top: e.clientY });
+              } : undefined}
               className="px-1 pt-1.5 pb-1 overflow-y-auto flex-1 min-h-0 outline-none focus-visible:outline-none"
             >
               {viewMode === 'flat' ? (
@@ -264,6 +271,23 @@ export const LeftSidebar = memo(function LeftSidebar({
               )}
             </SidebarGroupContent>
           </SidebarGroup>
+          {/* The tree's right-click menu: the trigger is a point at the pointer. */}
+          <DropdownMenu open={treeMenuAt != null} onOpenChange={(open) => { if (!open) setTreeMenuAt(null); }}>
+            <DropdownMenuTrigger asChild>
+              <span aria-hidden className="fixed size-0" style={treeMenuAt ?? undefined} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              sideOffset={0}
+              onCloseAutoFocus={(e) => { e.preventDefault(); rowsRef.current?.focus(); }}
+            >
+              <DropdownMenuItem onSelect={collapseAllFolders} className="cursor-pointer text-xs">
+                <CollapseAll size={12} />
+                Collapse all folders
+                <DropdownMenuShortcut keys={['X']} />
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           </>}
 
           {selectedFiles.size > 0 && (

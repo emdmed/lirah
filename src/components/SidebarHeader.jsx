@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Input } from './ui/input';
 import { PanelButton } from './instrument/PanelButton';
-import { CollapseAll, ParentFolder, Refresh } from '@/components/icons';
+import { ParentFolder, Refresh } from '@/components/icons';
 import { BookmarksDropdown } from '../features/bookmarks';
 import { Keycap } from './instrument/Keycap';
 import { buttonVariants } from '@/components/ui/button';
@@ -31,7 +31,6 @@ export function SidebarHeader({
   onNavigateBookmark,
   hasTerminalSession,
   onSyncTree,
-  onCollapseAll,
   treeLoading,
   onNavigateParent,
   currentPath,
@@ -73,7 +72,8 @@ export function SidebarHeader({
 
   // One row: search (tree mode) or parent nav (flat mode) on the left, the
   // control bank on the right. Filters are latching switches; adding a
-  // bookmark lives in the bookmarks menu.
+  // bookmark lives in the bookmarks menu, collapse-all on X and the tree's
+  // right-click menu.
   return (
     <div className="px-1.5 pt-1 pb-2 edge-b-engraved flex items-center gap-1 h-9 text-xs flex-shrink-0">
       {onNavigateParent && (
@@ -109,22 +109,17 @@ export function SidebarHeader({
             git
             <KeyCount value={gitCount} />
           </PanelButton>
-          {/* Printed keys have no box, so a wider step sets the icon group
-              apart from the md/git filters. */}
-          <PanelButton
-            icon={CollapseAll}
-            className="ml-1.5"
-            onClick={onCollapseAll}
-            title="Collapse all folders (X)"
-            aria-label="Collapse all folders"
-          />
-          <PanelButton
-            icon={treeLoading ? SyncBusy : Refresh}
-            onClick={onSyncTree}
-            disabled={treeLoading}
-            title="Sync file tree"
-            aria-label="Sync file tree"
-          />
+          {/* Watching keeps the tree fresh; sync is only for when it is off. */}
+          {!fileWatchingEnabled && (
+            <PanelButton
+              icon={treeLoading ? SyncBusy : Refresh}
+              className="ml-1.5"
+              onClick={onSyncTree}
+              disabled={treeLoading}
+              title="Sync file tree"
+              aria-label="Sync file tree"
+            />
+          )}
         </>
       )}
       {!searchFocused && (
