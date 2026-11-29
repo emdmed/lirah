@@ -4,6 +4,13 @@ import { cn } from '../../lib/utils';
 import { basename } from '../../utils/pathUtils';
 import { Scanner } from '../../components/instrument/Scanner';
 import { SegmentBank } from '../../components/instrument/SegmentBank';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
 import { EmptyLine } from '../plans/parts';
 import { useBranchName } from '../git/useBranchName';
 import { useSetting } from '../settings/settingsStore';
@@ -53,23 +60,31 @@ const Count = ({ n }) => <span className="ml-1.5 tabular-nums text-muted-foregro
 export function WorklogPane({ projectPath }) {
   const { entries, older, loadOlder, repo } = useWorklog(projectPath);
   const branch = useBranchName(projectPath);
-  const [allRepos, setAllRepos] = useState(false);
-  const [onlyBranch, setOnlyBranch] = useState(false);
+  const [scopeId, setScopeId] = useState('repo'); // 'repo' | 'branch' | 'all'
   const [view, setView] = useState('decisions');
   const dialog = useDialog();
   const { activeTabId } = useTabManager();
 
   if (!entries) return null;
-  const everywhere = allRepos || !repo;
+  const everywhere = scopeId === 'all' || !repo;
+  const onlyBranch = scopeId === 'branch';
   const filtered = entries.filter((e) => everywhere || (e.repo === repo && (!onlyBranch || !branch || e.branch === branch)));
   const decided = filtered.reduce((n, e) => n + (e.decisions?.length || 0), 0);
+  // One menu holds every scope; all repos has no branch to pick.
+  const scopes = repo ? [
+    ['repo', branch ? `${basename(repo)} · all branches` : basename(repo)],
+    ...(branch ? [['branch', `${basename(repo)} · ${branch}`]] : []),
+    ['all', 'all repos'],
+  ] : [];
+  const scopeLabel = (scopes.find(([id]) => id === scopeId) || scopes[0])?.[1];
   const scope = everywhere ? 'all repos' : `${basename(repo)}${onlyBranch && branch ? `, branch ${branch}` : ''}`;
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-col gap-1.5 px-2.5 pt-2 pb-1.5 text-[11px] text-muted-foreground edge-b-engraved">
+      <div className="flex min-w-0 items-center gap-2 px-2.5 pt-2 pb-1.5 text-[11px] text-muted-foreground edge-b-engraved">
         <SegmentBank
           label="Log view"
+          className="shrink-0"
           value={view}
           onChange={(v) => (v === 'changes' ? dialog.open('changes', {}, activeTabId) : setView(v))}
           options={[
@@ -80,15 +95,23 @@ export function WorklogPane({ projectPath }) {
           ]}
         />
         {repo && (
-          <div className="flex min-w-0 items-center gap-x-1.5">
-            <Toggle options={[[basename(repo), false], ['all repos', true]]} value={allRepos} onChange={setAllRepos} />
-            {!everywhere && branch && (
-              <>
-                <span aria-hidden="true" className="px-1 text-faint">·</span>
-                <Toggle options={[['all branches', false], [branch, true]]} value={onlyBranch} onChange={setOnlyBranch} />
-              </>
-            )}
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={`Log scope: ${scopeLabel}`}
+              title={scopeLabel}
+              className="ml-auto flex min-w-0 cursor-pointer items-baseline gap-1 outline-none hover:text-sidebar-foreground focus-visible:text-foreground data-[state=open]:text-foreground"
+            >
+              <span className="min-w-0 truncate">{scopeLabel}</span>
+              <span aria-hidden="true" className="shrink-0">▾</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="text-xs">
+              <DropdownMenuRadioGroup value={scopes.some(([id]) => id === scopeId) ? scopeId : 'repo'} onValueChange={setScopeId}>
+                {scopes.map(([id, label]) => (
+                  <DropdownMenuRadioItem key={id} value={id}>{label}</DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
       {view === 'summary' ? <WorklogSummary entries={filtered} scope={scope} cwd={repo || projectPath} />
