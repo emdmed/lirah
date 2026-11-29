@@ -14,7 +14,6 @@ import { AUTOPILOT_STATUS, haltWord, planMergeTarget } from '../plans/planModel'
 import { autopilotLamp } from '../plans/parts';
 import { LIVE, OWN_BUSY, remoteLabel, remoteWork, tabActivity, turnSummary } from './tabActivity';
 import { getTabPrompt } from './tabPrompts';
-import { tally } from './tally';
 import { linkRepo, unlinkRepo, useLinkedRepos } from './useLinkedRepos';
 import { useDragReorder } from './useDragReorder';
 import { ROW_KEYS, TabRow } from './TabRow';
@@ -81,7 +80,7 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
   const [roleMenuId, setRoleMenuId] = useState(null); // tab id whose role menu is open
   const [worktreeMenuId, setWorktreeMenuId] = useState(null); // tab id whose worktree menu is open
   const [worktreeDiff, setWorktreeDiff] = useState(null); // { repoPath, baseRef, files, filePath } under review
-  const [showKey, setShowKey] = useState(false); // the row-glyph key above the tally
+  const [showKey, setShowKey] = useState(false); // the row-glyph key, behind the foot's ?
   const [focusedId, setFocusedId] = useState(null); // tab id whose row has focus
   // useDragReorder hands back a new object each render; rows are memoized, so
   // keep it the same until one of its parts changes.
@@ -274,8 +273,9 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
     deleteWorktree,
   }), [switchTab, openPlan, openPlans, toggleExpanded, requestCloseTab, commitRename, cancelRename, toggleLink, copyBranch, openFolder, attachEdits, toggleTrail, resumePlan, stopPlan, shelve, mergePlan, togglePlanTerminal, reviewWorktree, reviewChanges, mergeWorktree, deleteWorktree]);
 
-  const kinds = [];
-  const faulted = []; // tabs whose run stopped, for the closing line
+  // Tabs that want you, for the closing line: a stopped run, or a question or permission.
+  const faulted = [];
+  const waiting = [];
   let focusKeys = null;
 
   return (
@@ -302,8 +302,8 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
         const summary = turnSummary(turn, now);
         const tabPlans = plans.byTab[tab.id];
         const activity = rowActivity(own, workLabel, tabPlans);
-        kinds.push(activity.kind);
         if (activity.kind === 'failed') faulted.push({ id: tab.id, name: tabName(tab) });
+        if (activity.kind === 'permission') waiting.push({ id: tab.id, name: tabName(tab) });
         const queuePos = active ? -1 : queue.findIndex((q) => q.tabId === tab.id);
         const flag = queue[queuePos]?.flag;
         const trailOpen = !!summary && openTrail === tab.id;
@@ -353,11 +353,11 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
       </div>
       {onNewTab && <NewRow label="tab" keys="Ctrl+T" onClick={onNewTab} />}
 
-      {/* Closing line, pinned to the pane's foot: the tally, then the focused row's keys. */}
-      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-x-1 gap-y-1 bg-[var(--ins-panel)] px-3 pt-2 pb-1 text-[11px] tabular-nums edge-t-engraved">
+      {/* Closing line, pinned to the pane's foot: drawn only while a tab needs you, the legend is open or a row has focus. */}
+      <div className={`sticky bottom-0 mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 bg-[var(--ins-panel)] px-3 pt-2 pb-1 text-[11px] tabular-nums ${faulted.length || waiting.length || showKey || focusKeys ? 'edge-t-engraved' : ''}`}>
         {/* What the row readout's marks mean, drawn with the marks themselves. */}
         {showKey && (
-          <span className="flex basis-full flex-wrap items-center gap-x-4 gap-y-1.5 pb-1.5 text-muted-foreground">
+          <span id="tab-marks-legend" className="flex basis-full flex-wrap items-center gap-x-4 gap-y-1.5 pb-1.5 text-muted-foreground">
             {/* Lamps draw a halo past their box, so they get the wider gap. */}
             <span className="flex items-center gap-1.5"><ContextMoon ratio={0.5} />context used</span>
             <span className="flex items-center gap-2.5 pl-1"><Lamp state="wait" settled />needs you</span>
@@ -366,38 +366,40 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
             <span className="flex items-center gap-1.5"><Worktree size={12} />other worktrees</span>
           </span>
         )}
-        <span className="flex items-center gap-1">
-          {tally(kinds).map((t, i) => (
-            <span key={t.label} className="flex items-center gap-1">
-              {i > 0 && <span className="ins-sep-star" aria-hidden="true" />}
-              <span className={t.className}>{t.n}</span>
-              <span className="text-muted-foreground">{t.label}</span>
-              {/* Name the stopped tab; clicking selects its row, which unfolds the reason and resume. */}
-              {t.label === 'run stopped' && faulted.length > 0 && (
-                <button
-                  type="button"
-                  className="ins-name cursor-pointer text-foreground hover:text-[var(--ins-fault)] focus-ring"
-                  title="Show the stopped run"
-                  onClick={(e) => {
-                    const row = e.currentTarget.closest('.group\\/list')?.querySelector(`[data-tab-row="${faulted[0].id}"]`);
-                    row?.focus();
-                    row?.scrollIntoView({ block: 'nearest' });
-                  }}
-                >
-                  {faulted[0].name}{faulted.length > 1 ? ` +${faulted.length - 1}` : ''}
-                </button>
-              )}
-            </span>
-          ))}
-        </span>
+        {/* Only the tabs that want you, named; clicking a name selects its row, which unfolds the reason. */}
+        {[
+          { label: 'run stopped', lamp: 'fault', tone: 'text-[var(--ins-fault)]', hover: 'hover:text-[var(--ins-fault)]', rows: faulted },
+          { label: 'needs you', lamp: 'wait', tone: 'text-[var(--ins-warn)]', hover: 'hover:text-[var(--ins-warn)]', rows: waiting },
+        ].filter((g) => g.rows.length > 0).map((g) => (
+          <span key={g.label} className="flex items-center gap-1">
+            <span className="flex items-center pl-1 pr-1.5"><Lamp state={g.lamp} settled /></span>
+            <span className={g.tone}>{g.rows.length}</span>
+            <span className="text-muted-foreground">{g.label}</span>
+            <span className="ins-sep-star" aria-hidden="true" />
+            <button
+              type="button"
+              className={`ins-name cursor-pointer text-foreground focus-ring ${g.hover}`}
+              title={`Show ${g.rows[0].name}`}
+              onClick={(e) => {
+                const row = e.currentTarget.closest('.group\\/list')?.querySelector(`[data-tab-row="${g.rows[0].id}"]`);
+                row?.focus();
+                row?.scrollIntoView({ block: 'nearest' });
+              }}
+            >
+              {g.rows[0].name}{g.rows.length > 1 ? ` +${g.rows.length - 1}` : ''}
+            </button>
+          </span>
+        ))}
         <button
           type="button"
           className="tui-btn ml-auto"
-          aria-pressed={showKey}
+          aria-expanded={showKey}
+          aria-controls="tab-marks-legend"
+          aria-label="Marks legend"
           title="What the marks on each tab row mean"
           onClick={() => setShowKey((v) => !v)}
         >
-          legend
+          ?
         </button>
         {focusKeys && (
           <span className="flex basis-full flex-wrap items-center gap-x-1 gap-y-1 text-muted-foreground">
