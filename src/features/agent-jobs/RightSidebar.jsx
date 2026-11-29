@@ -81,6 +81,8 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
   } = useAgentJobs();
   const { repoRoot } = useRepoRoot(projectPath);
   const jobsRepo = repoRoot || projectPath;
+  // Plans and artifacts follow the active tab's project, unlike jobs.
+  const projectScope = projectPath ? basename(jobsRepo) : undefined;
   const repoRecipes = recipes.filter((r) => r.repoPath === jobsRepo);
   const { totalActiveCount } = useSubagentContext();
   const openPlans = useOpenPlanCount(projectPath);
@@ -444,17 +446,18 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
         index={4}
         sectionsLabel="Workspace sections"
         // Agents only while there are subagents. Tabs and features live in the files pane.
+        // Each section's scope reads in its tooltip; tasks and log name theirs in the pane.
         sections={
           <>
             <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')} label="tasks" count={openTasks} />
-            <TabButton active={tab === 'plans'} onClick={() => setTab('plans')} label="plans" count={openPlans} />
+            <TabButton active={tab === 'plans'} onClick={() => setTab('plans')} label="plans" count={openPlans} scope={projectScope} />
             {showArtifacts && (
-              <TabButton active={tab === 'artifacts'} onClick={() => setTab('artifacts')} label="artifacts" count={artifacts.names?.length} />
+              <TabButton active={tab === 'artifacts'} onClick={() => setTab('artifacts')} label="artifacts" count={artifacts.names?.length} scope={projectScope} />
             )}
             <TabButton active={tab === 'log'} onClick={() => setTab('log')} label="log" />
-            <TabButton active={tab === 'jobs'} onClick={() => setTab('jobs')} label="jobs" count={runningJobs} lamp={runningJobs > 0} />
+            <TabButton active={tab === 'jobs'} onClick={() => setTab('jobs')} label="jobs" count={runningJobs} lamp={runningJobs > 0} scope="all repos" />
             {(totalActiveCount > 0 || tab === 'agents') && (
-              <TabButton active={tab === 'agents'} onClick={() => setTab('agents')} label="agents" count={totalActiveCount} />
+              <TabButton active={tab === 'agents'} onClick={() => setTab('agents')} label="agents" count={totalActiveCount} scope="all tabs" />
             )}
           </>
         }
@@ -479,13 +482,6 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
       />
 
       <div id="workspace-section" role="tabpanel" aria-label={tab} className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 pb-1.5 flex flex-col">
-        {/* Plans and artifacts follow the active tab's project, unlike jobs; name it.
-            Tasks name their own list (workspace or global) in the composer. */}
-        {projectPath && (tab === 'plans' || tab === 'artifacts') && (
-          <div className="ins-legend text-[11px] text-muted-foreground px-3 pt-2 pb-2.5 truncate shrink-0" title={projectPath}>
-            {basename(projectPath)}
-          </div>
-        )}
         {tab === 'agents' ? (
           <SubagentList />
         ) : tab === 'plans' ? (
@@ -521,8 +517,7 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
             ) : (
               <SpanScale items={spanJobs}>
               <div className="flex flex-col">
-                <div className="flex items-center justify-between px-2.5 pt-1 text-[11px] text-muted-foreground">
-                  <span>· all repos</span>
+                <div className="flex justify-end px-2.5 pt-1">
                   <SpanRuler />
                 </div>
                 {visibleJobs.map((runs) => renderCard(runs))}

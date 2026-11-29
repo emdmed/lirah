@@ -9,6 +9,7 @@ import { RenameField } from '../tabs/RenameField';
 import { EmptyLine } from '../plans/parts';
 import { useRepoRoot } from '../plans/planRepoRoot';
 import { artifactName, artifactsRel } from '../../lib/lirahPaths';
+import { basename } from '../../utils/pathUtils';
 import { deleteArtifact, listArtifacts, renameArtifact } from './artifactFiles';
 
 // The project's HTML artifacts (~/.lirah/artifacts/<repo>/), kept fresh by the ~/.lirah watcher.
@@ -49,7 +50,7 @@ export function ArtifactsPane({ projectPath, repoRoot, names }) {
   if (!projectPath) return <EmptyLine hint="open a project tab to see its artifacts">no project</EmptyLine>;
   if (!names) return <div className="flex justify-center py-4"><Scanner size="md" label="Loading artifacts" /></div>;
   if (names.length === 0) {
-    return <EmptyLine hint="agents store HTML pages here with `lirah artifacts add <file.html>`">no artifacts</EmptyLine>;
+    return <EmptyLine hint="agents store HTML pages here with `lirah artifacts add <file.html>`">no artifacts in {basename(repoRoot || projectPath)}</EmptyLine>;
   }
 
   const rename = async (name, to) => {

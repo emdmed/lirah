@@ -16,16 +16,17 @@ export function EmptyLine({ children, hint }) {
 
 // The `+ new X … [key]` row that ends each Workspace pane section. The pane's N
 // clicks it ([data-new-row]), so N does nothing where the row isn't shown.
-export function NewRow({ label, keys, onClick }) {
+// `scope` names what the new thing lands in (the plans' project).
+export function NewRow({ label, scope, keys, onClick }) {
   return (
     <button
       data-new-row
       onClick={onClick}
       className="edge-t-engraved flex items-center gap-1.5 px-2.5 py-2 text-[11px] text-muted-foreground hover:text-sidebar-foreground cursor-pointer transition-colors"
     >
-      <Add size={12} />
-      new {label}
-      <Keycap size="sm" className="ml-auto">{keys}</Keycap>
+      <Add size={12} className="shrink-0" />
+      <span className="min-w-0 truncate">new {label}{scope && ` in ${scope}`}</span>
+      <Keycap size="sm" className="ml-auto shrink-0">{keys}</Keycap>
     </button>
   );
 }

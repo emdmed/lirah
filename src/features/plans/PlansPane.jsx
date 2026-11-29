@@ -98,7 +98,6 @@ export const PlansPane = memo(function PlansPane({ projectPath }) {
               <div className="pane-head flex items-center gap-2 px-3 py-2 text-[11px] text-muted-foreground">
                 <span className="engraved-label">plans</span>
                 <span className="font-mono tabular-nums">{plans.length}</span>
-                <span className="truncate">· {basename(repoRoot)}</span>
                 <button
                   type="button"
                   onClick={() => setShowTimeline(true)}
@@ -124,7 +123,7 @@ export const PlansPane = memo(function PlansPane({ projectPath }) {
               ))}
             </div>
           )}
-          <NewRow label="plan" keys="N" onClick={() => setNewOpen(true)} />
+          <NewRow label="plan" scope={basename(repoRoot || projectPath)} keys="N" onClick={() => setNewOpen(true)} />
           <button type="button" onClick={() => setPlanningMode(activeTabId, true)} className="tui-btn mx-3 mb-2 self-start" title="Draft and chunk a plan next to this tab's terminal (Alt P)">
             planning mode
           </button>
