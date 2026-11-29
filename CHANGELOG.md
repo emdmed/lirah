@@ -4,6 +4,8 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-11-29
+
 ### Changed
 
 - **Quieter side panes** - Panes 1 and 4 carry less chrome; every fact and action is still there.
