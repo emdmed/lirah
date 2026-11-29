@@ -13,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu';
-import { basename } from '../../utils/pathUtils';
 import { isDraftPath } from '../plans/planPrompts';
 import { usePlanContexts } from './planContexts';
 import { splitTaskText, TASK_STATUS, taskText } from './taskModel';
@@ -47,6 +46,8 @@ export const TaskRow = memo(function TaskRow({
   const lamp = LAMP[task.status] || LAMP.backlog;
   const done = task.status === TASK_STATUS.DONE;
   const draft = !task.planId && !!task.planPath && isDraftPath(task.planPath); // opens in planning mode until approved
+  const planning = task.status === TASK_STATUS.PLANNING;
+  const hasPlan = (planning || task.status === TASK_STATUS.PLANNED) && !!task.planPath;
   const dropLine = drag?.dropLineAt(index);
   const rowRef = useRef(null);
 
@@ -83,6 +84,8 @@ export const TaskRow = memo(function TaskRow({
         <span className="flex h-[18px] shrink-0 items-center">
           <Lamp state={lamp.state} blink={lamp.blink} settled={lamp.settled} label={lamp.label} />
         </span>
+        {/* Title and its hover actions share a box, so the actions never cover the plan action after it. */}
+        <span className="relative flex min-w-0 flex-1 items-start gap-2">
         <button
           type="button"
           onClick={() => onToggleOpen(task.id)}
@@ -100,7 +103,7 @@ export const TaskRow = memo(function TaskRow({
         {/* Closed rows float the actions over the title's end so hidden buttons don't steal its width. */}
         <span className={cn(
           'flex shrink-0 items-center gap-0.5',
-          !open && 'absolute right-3 top-2 h-[18px] [--strip:color-mix(in_srgb,var(--color-foreground)_5%,var(--pane-bg,var(--ins-panel)))] bg-[var(--strip)] pl-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-4 before:bg-gradient-to-r before:from-transparent before:to-[var(--strip)] before:content-[""]',
+          !open && 'absolute right-0 top-0 h-[18px] [--strip:color-mix(in_srgb,var(--color-foreground)_5%,var(--pane-bg,var(--ins-panel)))] bg-[var(--strip)] pl-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-4 before:bg-gradient-to-r before:from-transparent before:to-[var(--strip)] before:content-[""]',
         )}>
           {!done && (
             <span className="flex items-center">
@@ -110,7 +113,7 @@ export const TaskRow = memo(function TaskRow({
                 className="tui-btn px-1"
                 title="Plan it in planning mode, with the default plan context"
               >
-                plan
+                {hasPlan ? 'replan' : 'plan'}
               </button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -144,6 +147,19 @@ export const TaskRow = memo(function TaskRow({
           )}
           <PanelButton icon={Trash} onClick={() => onRemove(task)} title="Delete task" aria-label="Delete task" />
         </span>
+        </span>
+        {hasPlan && (planning && !draft ? (
+          <span
+            title={`Waiting for ${task.planPath}${task.autoChunk ? ', then chunks' : ''}`}
+            className="shrink-0 font-[family-name:var(--font-legend)] text-[11px] leading-[18px] text-muted-foreground"
+          >
+            waiting…
+          </span>
+        ) : (
+          <button type="button" onClick={() => onOpenPlan(task)} title={task.planPath} className="tui-btn h-[18px] shrink-0">
+            {task.planId ? 'plan' : draft ? 'draft' : 'import & chunk'}
+          </button>
+        ))}
       </div>
 
       {open ? (
@@ -151,25 +167,6 @@ export const TaskRow = memo(function TaskRow({
       ) : (
         // Only the cursor row unfolds its story, like the tabs ledger, so the list stays one line a task.
         cursor && task.notes && <TaskNotes notes={task.notes} className="line-clamp-2 [&>:first-child]:mt-0" />
-      )}
-
-      {(task.status === TASK_STATUS.PLANNING || task.status === TASK_STATUS.PLANNED) && task.planPath && (
-        <div className="flex min-w-0 items-center gap-2 pl-5 font-[family-name:var(--font-legend)] text-[11px] leading-4 text-muted-foreground">
-          <span className="engraved-label normal-case! tracking-normal! shrink-0">plan</span>
-          <span className="min-w-0 truncate" title={task.planPath}>
-            {task.status === TASK_STATUS.PLANNING ? 'waiting for ' : ''}{basename(task.planPath)}
-            {task.status === TASK_STATUS.PLANNING && task.autoChunk ? ', then chunks' : ''}
-          </span>
-          {(task.status === TASK_STATUS.PLANNED || draft) && (
-            <button
-              type="button"
-              onClick={() => onOpenPlan(task)}
-              className="tui-btn ml-auto shrink-0"
-            >
-              {task.planId ? 'open plan' : draft ? 'open draft' : 'import & chunk'}
-            </button>
-          )}
-        </div>
       )}
     </div>
   );
