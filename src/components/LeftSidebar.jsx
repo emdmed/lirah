@@ -7,9 +7,8 @@ import { usePinnedFiles } from "../features/pinned-files";
 import { useMemo, useCallback, useState, memo } from "react";
 import { Scanner } from "./instrument/Scanner";
 import { Position } from "./instrument/Position";
-import { PaneLegend } from "./instrument/PaneLegend";
+import { PaneLegend, stepSection } from "./instrument/PaneLegend";
 import { useRowCursor } from "../hooks/useRowCursor";
-import { SegmentBank } from "./instrument/SegmentBank";
 import { useSetting } from "../features/settings/settingsStore";
 import { TabButton } from "./instrument/TabButton";
 import { ChevronLeft, ChevronRight, Files, Terminal } from "@/components/icons";
@@ -33,20 +32,26 @@ import {
 // secondary-terminal state, none of which the sidebar shows. Every prop it
 // takes is stable at its source (the hook objects are memoized there, the
 // handlers are useCallbacks in ProjectTab).
-const FILES_PANELS = [{ value: 'tree', label: 'tree' }, { value: 'features', label: 'features' }];
+const SECTIONS = ['tabs', 'files', 'features'];
 
-// Its own component so tab-manager updates re-render the switch, not the tree.
-function SectionSwitch({ section, onSection, filesPanel, onFilesPanel }) {
+// Its own component so tab-manager updates re-render the legend, not the tree.
+function SectionsLegend({ section, onSection, note, onFold }) {
   const { workspaceTabs } = useTabManager();
   const waiting = useAttentionQueue(workspaceTabs).length;
   return (
-    <div role="tablist" aria-label="Files pane sections" className="flex items-end gap-2 px-1.5 h-9 shrink-0 edge-b-engraved">
-      <TabButton active={section === 'tabs'} onClick={() => onSection('tabs')} label="tabs" count={waiting} countTone="text-[var(--ins-warn)]" controls="files-section" hint="The workspace's tabs (:tabs)" />
-      <TabButton active={section === 'files'} onClick={() => onSection('files')} label="files" controls="files-section" hint="The project's files" />
-      {section === 'files' && (
-        <SegmentBank className="ml-auto self-center" label="Files view" value={filesPanel} onChange={onFilesPanel} options={FILES_PANELS} />
-      )}
-    </div>
+    <PaneLegend
+      index={1}
+      sectionsLabel="Files pane sections"
+      sections={
+        <>
+          <TabButton active={section === 'tabs'} onClick={() => onSection('tabs')} label="tabs" count={waiting} countTone="text-[var(--ins-warn)]" controls="files-section" hint="The workspace's tabs (:tabs)" />
+          <TabButton active={section === 'files'} onClick={() => onSection('files')} label="files" controls="files-section" hint="The project's files" />
+          <TabButton active={section === 'features'} onClick={() => onSection('features')} label="features" controls="files-section" hint="The project's feature map" />
+        </>
+      }
+      note={note}
+      trailing={onFold && <PanelButton icon={ChevronLeft} onClick={onFold} title="Collapse pane" aria-label="Collapse pane" />}
+    />
   );
 }
 
@@ -126,9 +131,15 @@ export const LeftSidebar = memo(function LeftSidebar({
   const { fileSymbols: symbols, getSymbolCount, getLineCount, getViewModeLabel, getLevelTokens, setFileViewMode, VIEW_MODES } = fileSymbols;
 
   // Shared by every tab, so switching tabs never flips the pane.
-  const [section, setSection] = useSetting('sidebarSection');
+  // Features is the files section's other panel in the settings.
+  const [sidebarSection, setSidebarSection] = useSetting('sidebarSection');
   const [filesPanel, setFilesPanel] = useSetting('filesPanel');
-  const showTree = section === 'files' && filesPanel === 'tree';
+  const section = sidebarSection === 'tabs' ? 'tabs' : filesPanel === 'features' ? 'features' : 'files';
+  const setSection = useCallback((next) => {
+    setSidebarSection(next === 'tabs' ? 'tabs' : 'files');
+    if (next !== 'tabs') setFilesPanel(next === 'features' ? 'features' : 'tree');
+  }, [setSidebarSection, setFilesPanel]);
+  const showTree = section === 'files';
 
   // md and git counts for the header keys, reported by the tree.
   const [filterCounts, setFilterCounts] = useState(null);
@@ -146,25 +157,32 @@ export const LeftSidebar = memo(function LeftSidebar({
 
   return (
     <>
-      <Sidebar ref={sidebarRef} collapsible="none" className="tui-pane bg-transparent m-0 px-1 pt-[16px] pb-3 shrink-0 overflow-hidden h-full flex flex-col" data-pane="1" data-title={`[1] ${section}`} data-legend style={{ width: sidebarWidth }}>
-        <PaneLegend
-          index={1}
-          title={section === 'tabs' ? 'Tabs' : filesPanel === 'features' ? 'Features' : 'Files'}
+      <Sidebar ref={sidebarRef} collapsible="none" className="tui-pane bg-transparent m-0 px-1 pt-[16px] pb-3 shrink-0 overflow-hidden h-full flex flex-col" data-pane="1" data-title={`[1] ${section}`} data-legend style={{ width: sidebarWidth }}
+        onKeyDown={(e) => {
+          if (e.target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
+          if (!stepSection(e, SECTIONS, section, setSection)) return;
+          // The focused row leaves with its section; the chosen tab keeps the keys in the pane.
+          const pane = e.currentTarget;
+          requestAnimationFrame(() => pane.querySelector('[role="tab"][aria-selected="true"]')?.focus());
+        }}
+      >
+        <SectionsLegend
+          section={section}
+          onSection={setSection}
           note={
             !showTree ? null
             : cursorIndex != null && rowCount > 0 ? <Position index={cursorIndex} count={rowCount} width={48} />
             : filtering && filterCounts?.total != null ? <span className="tabular-nums">{rowCount} <span className="text-faint">of {filterCounts.total}</span></span>
             : rowCount
           }
-          trailing={onFold && <PanelButton icon={ChevronLeft} onClick={onFold} title="Collapse pane" aria-label="Collapse pane" />}
+          onFold={onFold}
         />
         <SidebarContent id="files-section" role="tabpanel" aria-label={section} className="flex flex-col flex-1 min-h-0">
-          <SectionSwitch section={section} onSection={setSection} filesPanel={filesPanel} onFilesPanel={setFilesPanel} />
           {/* Features follow the active tab, so hidden tabs don't mount them. The
               tabs pane stays mounted, idle: a tab comes back with its rows drawn,
               not with an empty pane that fills in a few frames later. */}
           {section === 'tabs' ? <TabsSection live={isActive} />
-          : !showTree ? (isActive && <FeaturesSection projectPath={projectPath} />)
+          : section === 'features' ? (isActive && <FeaturesSection projectPath={projectPath} />)
           : <>
           <SidebarHeader
             onNavigateParent={viewMode === 'flat' ? onNavigateParent : undefined}

@@ -315,7 +315,7 @@ select option { background-color: var(--ins-raised); color: var(--color-foregrou
 }
 :root[data-material="velvet"] :is(body, [class*="bg-[var(--ins-gutter)]"], [style*="--ins-gutter)"]),
 :root[data-material="velvet"] .tui-pane:not(.tui-float, .tui-dialog)::before,
-:root[data-material="velvet"] .tui-pane:not(.tui-float, .tui-dialog) :is(.tui-pane-info, .ins-pane-legend > *) {
+:root[data-material="velvet"] .tui-pane:not(.tui-float, .tui-dialog) :is(.tui-pane-info, .ins-pane-legend > :not(.ins-pane-sections), .ins-pane-sections > *) {
   background-image: var(--desk-marble);
   background-attachment: fixed;
   background-size: cover;
@@ -464,7 +464,7 @@ select option { background-color: var(--ins-raised); color: var(--color-foregrou
 :root[data-material="lacquer"] { --royal-desk: url("/royal/desk-dust.svg"); --royal-desk-size: 400px 400px; }
 :root:is([data-material="leather"], [data-material="porcelain"], [data-material="lacquer"]) :is(body, [class*="bg-[var(--ins-gutter)]"], [style*="--ins-gutter)"]),
 :root:is([data-material="leather"], [data-material="porcelain"], [data-material="lacquer"]) .tui-pane:not(.tui-float, .tui-dialog)::before,
-:root:is([data-material="leather"], [data-material="porcelain"], [data-material="lacquer"]) .tui-pane:not(.tui-float, .tui-dialog) :is(.tui-pane-info, .ins-pane-legend > *) {
+:root:is([data-material="leather"], [data-material="porcelain"], [data-material="lacquer"]) .tui-pane:not(.tui-float, .tui-dialog) :is(.tui-pane-info, .ins-pane-legend > :not(.ins-pane-sections), .ins-pane-sections > *) {
   background-image: var(--royal-desk);
   background-attachment: fixed;
   background-size: var(--royal-desk-size);
@@ -1012,8 +1012,8 @@ body {
     transition-duration: var(--ins-warm);
   }
 
-  .tui-pane:focus-within > .ins-pane-legend :is(.ins-legend, .ins-name),
-  .tui-pane.terminal-live > .ins-pane-legend :is(.ins-legend, .ins-name) {
+  .tui-pane:focus-within > .ins-pane-legend :is(.ins-legend, .ins-name):not(.ins-tab),
+  .tui-pane.terminal-live > .ins-pane-legend :is(.ins-legend, .ins-name):not(.ins-tab) {
     color: var(--color-foreground);
   }
 
@@ -2534,17 +2534,21 @@ body {
     background: color-mix(in srgb, var(--color-foreground) 12%, transparent);
   }
 
-  /* Section tab: no fill. The chosen one draws an ink underline over the
-     strip's bottom rule, joining it to the panel below. Ink, not gold:
-     choosing a tab is not live state. */
+  /* Section tab: a notch in the pane's frame line. The chosen one is in ink,
+     underlined. Ink, not gold: choosing a tab is not live state. */
   .ins-tab {
+    flex-shrink: 0;
+    padding: 1px 5px 2px;
+    white-space: nowrap;
     color: var(--color-muted-foreground);
+    background: var(--pane-bg);
+    pointer-events: auto;
     transition: color 220ms ease-out, box-shadow 220ms ease-out;
   }
   .ins-tab:hover { color: var(--color-foreground); box-shadow: inset 0 -1px 0 0 var(--ins-edge-strong); }
   .ins-tab[aria-selected="true"] {
     color: var(--color-foreground);
-    box-shadow: inset 0 -2px 0 0 var(--color-foreground);
+    box-shadow: inset 0 -1px 0 0 var(--color-foreground);
     transition-duration: 90ms;
   }
   .ins-tab:focus-visible { outline: 1px solid var(--ins-edge-focus); outline-offset: -1px; }
@@ -2594,6 +2598,21 @@ body {
     background: var(--pane-bg);
     pointer-events: auto;
   }
+
+  /* Sections: the frame line runs 14px between their notches, and on to the
+     right end. Clipped, so a crowded row never reaches the trailing keys. */
+  .ins-pane-legend > .ins-pane-sections {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 14px;
+    padding: 0;
+    background: none;
+    overflow-x: clip;
+    pointer-events: none;
+  }
+  /* Narrow pane: the others drop to initials and close up, so all stay in reach. */
+  .ins-pane-legend > .ins-pane-sections[data-compact] { gap: 6px; }
+  .ins-pane-sections[data-compact] .ins-tab:not([aria-selected="true"]) .ins-tab-rest { display: none; }
 
   /* The title holds; a crowded right end shrinks (its min-w-0 children truncate). */
   .ins-pane-legend > :first-child { flex-shrink: 0; }

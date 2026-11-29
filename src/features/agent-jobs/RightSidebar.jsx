@@ -11,7 +11,7 @@ import { useSubagentContext } from '../../contexts/SubagentContext';
 import { useToast } from '../toast';
 import { useConfirm, useDialog } from '../dialogs/DialogProvider';
 import { Lamp, jobLamp } from '../../components/instrument/Lamp';
-import { PaneLegend } from '../../components/instrument/PaneLegend';
+import { PaneLegend, stepSection } from '../../components/instrument/PaneLegend';
 import { TabButton } from '../../components/instrument/TabButton';
 import { Keycap } from '../../components/instrument/Keycap';
 import { Span, SpanRuler, SpanScale } from '../../components/instrument/Span';
@@ -419,14 +419,8 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
       style={{ width: paneWidth }}
       onKeyDown={(e) => {
         if (e.target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
-        // [ ] cycle sections. Alt is allowed and AltGraph excused: ISO layouts type [ ] with AltGr.
-        if ((e.key === '[' || e.key === ']') && (e.getModifierState('AltGraph') || !(e.ctrlKey || e.metaKey))) {
-          const sections = ['tasks', 'plans', ...(showArtifacts ? ['artifacts'] : []), 'log', 'jobs', ...(totalActiveCount > 0 || tab === 'agents' ? ['agents'] : [])];
-          const step = e.key === ']' ? 1 : -1;
-          e.preventDefault();
-          setTab(sections[(sections.indexOf(tab) + step + sections.length) % sections.length]);
-          return;
-        }
+        // [ ] cycle sections.
+        if (stepSection(e, ['tasks', 'plans', ...(showArtifacts ? ['artifacts'] : []), 'log', 'jobs', ...(totalActiveCount > 0 || tab === 'agents' ? ['agents'] : [])], tab, setTab)) return;
         // ? opens the shortcuts at this pane's section. The pane sits outside the tabs, so open it in the active tab's scope.
         if (e.key === '?' && !(e.ctrlKey || e.metaKey || e.altKey)) {
           e.preventDefault();
@@ -448,7 +442,22 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
     >
       <PaneLegend
         index={4}
-        title="Workspace"
+        sectionsLabel="Workspace sections"
+        // Agents only while there are subagents. Tabs and features live in the files pane.
+        sections={
+          <>
+            <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')} label="tasks" count={openTasks} />
+            <TabButton active={tab === 'plans'} onClick={() => setTab('plans')} label="plans" count={openPlans} />
+            {showArtifacts && (
+              <TabButton active={tab === 'artifacts'} onClick={() => setTab('artifacts')} label="artifacts" count={artifacts.names?.length} />
+            )}
+            <TabButton active={tab === 'log'} onClick={() => setTab('log')} label="log" />
+            <TabButton active={tab === 'jobs'} onClick={() => setTab('jobs')} label="jobs" count={runningJobs} lamp={runningJobs > 0} />
+            {(totalActiveCount > 0 || tab === 'agents') && (
+              <TabButton active={tab === 'agents'} onClick={() => setTab('agents')} label="agents" count={totalActiveCount} />
+            )}
+          </>
+        }
         lamp={runningJobs + totalActiveCount > 0 ? 'on' : undefined}
         trailing={
           <>
@@ -468,22 +477,6 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
           </>
         }
       />
-
-      {/* Section switch; agents only while there are subagents. Tabs and features live in the files pane. */}
-      {/* Same height as the files pane's control bank, so both header rules
-          sit on one line across the window. */}
-      <div role="tablist" aria-label="Workspace sections" className="flex items-end gap-2 px-2 h-9 shrink-0 edge-b-engraved">
-        <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')} label="tasks" count={openTasks} />
-        <TabButton active={tab === 'plans'} onClick={() => setTab('plans')} label="plans" count={openPlans} />
-        {showArtifacts && (
-          <TabButton active={tab === 'artifacts'} onClick={() => setTab('artifacts')} label="artifacts" count={artifacts.names?.length} />
-        )}
-        <TabButton active={tab === 'log'} onClick={() => setTab('log')} label="log" />
-        <TabButton active={tab === 'jobs'} onClick={() => setTab('jobs')} label="jobs" count={runningJobs} lamp={runningJobs > 0} />
-        {(totalActiveCount > 0 || tab === 'agents') && (
-          <TabButton active={tab === 'agents'} onClick={() => setTab('agents')} label="agents" count={totalActiveCount} />
-        )}
-      </div>
 
       <div id="workspace-section" role="tabpanel" aria-label={tab} className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 pb-1.5 flex flex-col">
         {/* Plans and artifacts follow the active tab's project, unlike jobs; name it.

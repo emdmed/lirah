@@ -12,7 +12,7 @@ lirah qa terminal-type 1 'mkdir -p ~/.lirah/worklog && t=$(date +%s000) && print
 Read terminal 1 until it shows `seeded`.
 
 ## Steps
-1. Click the Workspace pane's `LOG` section tab (the section tabs show no name in the snapshot; the page text reads `TASKS PLANS LOG JOBS`, so pick the third one).
+1. Click the tab `log` (in the Workspace pane's frame line).
    **Expect:** radios `decisions` (checked), `all logs 1` and `changes` are listed.
 2. Click the `changes` radio.
    **Expect:** a dialog is open with heading `Changes in project`, radio `Week` (checked), and a summary `No feature 1 open flag · 1 assumption 1 change · 1 turn`. The page text includes `to review · 1 open flag · 1 unchecked assumption · 1 without a unit test`, and does not include `The install steps are untested` (features start folded).

@@ -1,8 +1,10 @@
 import { cn } from '@/lib/utils';
 import { Lamp } from './Lamp';
 
-// A section tab: ink underline on the pane's rule when chosen. Counts stay
-// quiet unless chosen or toned (waiting tabs); `flag` adds a warn mark.
+// A section tab, a notch in the pane's frame line (PaneLegend `sections`):
+// ink and an underline when chosen. Counts stay quiet unless chosen or toned
+// (waiting tabs); `flag` adds a warn mark. In a narrow pane the others show
+// their initial; the title and aria-label keep the name.
 export function TabButton({ active, onClick, label, icon: Icon, count, lamp = false, countTone, flag, controls = 'workspace-section', hint = '[ ] to switch sections' }) {
   return (
     <button
@@ -10,12 +12,13 @@ export function TabButton({ active, onClick, label, icon: Icon, count, lamp = fa
       role="tab"
       aria-selected={active}
       aria-controls={controls}
-      title={`${flag ? `${flag} · ` : ''}${hint}`}
-      className="ins-legend ins-tab flex items-center gap-1.5 px-1.5 pt-0.5 pb-2 cursor-pointer"
+      aria-label={count > 0 ? `${label} ${count}` : label}
+      title={`${flag ? `${flag} · ` : ''}${label} · ${hint}`}
+      className="ins-legend ins-tab flex items-center gap-1.5 cursor-pointer"
     >
       {lamp && <Lamp state="on" />}
       {Icon && <Icon size={12} />}
-      {label}
+      <span>{label[0]}<span className="ins-tab-rest">{label.slice(1)}</span></span>
       {count > 0 && (
         <span className={cn('tabular-nums', countTone || (active ? 'text-foreground' : 'text-muted-foreground/80'))}>{count}</span>
       )}

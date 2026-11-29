@@ -6,7 +6,7 @@ Smoke check: a user opens the Workspace pane's log and switches through its thre
 Run `lirah tabs open ~/project`, then `sleep 2`.
 
 ## Steps
-1. Click the Workspace pane's `LOG` section tab (the section tabs show no name in the snapshot; the page text reads `TASKS PLANS LOG JOBS`, so pick the third one).
+1. Click the tab `log` (in the Workspace pane's frame line).
    **Expect:** radios `decisions` (checked), `all logs` and `summary` are listed, and the page text includes `no decisions yet` (any case).
 2. Click the `all logs` radio.
    **Expect:** the page text includes `no prompts yet` (any case), and the `decisions` and `summary` radios are still listed.
