@@ -537,11 +537,11 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
               <div className="mt-2 border-t border-t-sidebar-border/60 pt-1">
                 <button
                   onClick={() => setShowArchived((v) => !v)}
-                  className="flex w-full items-center gap-1 px-3 py-1.5 text-[11px] uppercase tracking-wide text-muted-foreground hover:text-sidebar-foreground cursor-pointer transition-colors"
+                  className="flex w-full items-center gap-1 px-3 py-1.5 text-[11px] text-muted-foreground hover:text-sidebar-foreground cursor-pointer transition-colors"
                 >
                   {showArchived ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                   <Archive size={12} />
-                  Archived
+                  archived
                   <span className="tabular-nums">{archivedJobs.length}</span>
                 </button>
                 {showArchived && (
@@ -650,11 +650,11 @@ const JobCard = memo(function JobCard({ job, pastRuns, archived, actions }) {
   }, [expanded, job.output]);
 
   return (
-    // One row per job, split by hairlines: lamp, title and time on the first
+    // One row per job: lamp, title and time on the first
     // line, agent and step on the second. Output and actions open on demand.
     <div
       className={cn(
-        'edge-b-engraved transition-colors',
+        'transition-colors',
         expanded ? 'bg-[color-mix(in_srgb,var(--ins-lamp)_6%,transparent)]' : 'hover:bg-[color-mix(in_srgb,var(--ins-lamp)_4%,transparent)]'
       )}
     >

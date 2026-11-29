@@ -233,7 +233,7 @@ export const TabRow = memo(function TabRow({
       aria-keyshortcuts="Enter r x l t w a f o e d ArrowRight"
       className={cn(
         // A container, so a narrow pane drops the readout's slots before the name or the actions shrink.
-        '@container group relative flex flex-col gap-1 pl-3 pr-2.5 text-left text-[11px] cursor-pointer edge-b-engraved focus-visible:shadow-[inset_0_0_0_1px_var(--ins-lamp)]',
+        '@container group relative flex flex-col gap-1 pl-3 pr-2.5 text-left text-[11px] cursor-pointer focus-visible:shadow-[inset_0_0_0_1px_var(--ins-lamp)]',
         compact ? 'py-1.5' : 'py-2.5',
         active ? 'ins-tab-current' : 'hover:bg-foreground/5',
         // Waiting on you: the row is framed in the lamp gold.

@@ -26,7 +26,7 @@ export function PlanRow({ plan, onOpen }) {
   return (
     <button
       onClick={onOpen}
-      className="flex flex-col gap-1.5 px-3 py-2.5 text-left text-[11px] cursor-pointer edge-b-engraved hover:bg-foreground/5 outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--ins-lamp)]"
+      className="flex flex-col gap-1.5 px-3 py-2.5 text-left text-[11px] cursor-pointer hover:bg-foreground/5 outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--ins-lamp)]"
     >
       <div className="flex min-w-0 items-start gap-2">
         <span className="flex h-4 shrink-0 items-center">

@@ -21,7 +21,7 @@ export function NewRow({ label, keys, onClick }) {
     <button
       data-new-row
       onClick={onClick}
-      className="flex items-center gap-1.5 px-2.5 py-2 text-[11px] text-muted-foreground hover:text-sidebar-foreground cursor-pointer transition-colors"
+      className="edge-t-engraved flex items-center gap-1.5 px-2.5 py-2 text-[11px] text-muted-foreground hover:text-sidebar-foreground cursor-pointer transition-colors"
     >
       <Add size={12} />
       new {label}

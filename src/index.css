@@ -2542,6 +2542,8 @@ body {
     white-space: nowrap;
     color: var(--color-muted-foreground);
     background: var(--pane-bg);
+    letter-spacing: 0;
+    text-transform: none;
     pointer-events: auto;
     transition: color 220ms ease-out, box-shadow 220ms ease-out;
   }

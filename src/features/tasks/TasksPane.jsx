@@ -332,10 +332,10 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
                 type="button"
                 onClick={() => setShowDone((v) => !v)}
                 aria-expanded={showDone}
-                className="flex items-center gap-1.5 px-3 py-2 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer edge-b-engraved"
+                className="flex items-center gap-1.5 px-3 py-2 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer edge-t-engraved"
               >
                 {showDone ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                <span className="engraved-label">done</span>
+                <span className="engraved-label normal-case! tracking-normal!">done</span>
                 <span className="font-mono tabular-nums">{doneTasks.length}</span>
               </button>
               {showDone && doneTasks.map((task, i) => renderRow(task, i, null))}

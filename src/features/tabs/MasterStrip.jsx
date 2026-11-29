@@ -140,7 +140,7 @@ export function MasterStrip() {
      )} />
       </span>
       {/* Named after :master, so it never reads as pane 2's terminal. */}
-      <span className="engraved-label shrink-0 text-foreground">
+      <span className="engraved-label normal-case! tracking-normal! shrink-0 text-foreground">
         master
       </span>
       <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">

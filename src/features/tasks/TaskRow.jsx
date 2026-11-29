@@ -65,7 +65,7 @@ export const TaskRow = memo(function TaskRow({
       onDrop={drag?.onDrop}
       onDragEnd={drag?.endDrag}
       className={cn(
-        'group relative flex flex-col gap-1 px-3 py-2 text-[11px] edge-b-engraved',
+        'group relative flex flex-col gap-1 px-3 py-2 text-[11px]',
         !open && 'hover:bg-foreground/5',
         drag?.dragIndex === index && 'opacity-50',
       )}
@@ -155,7 +155,7 @@ export const TaskRow = memo(function TaskRow({
 
       {(task.status === TASK_STATUS.PLANNING || task.status === TASK_STATUS.PLANNED) && task.planPath && (
         <div className="flex min-w-0 items-center gap-2 pl-5 font-[family-name:var(--font-legend)] text-[11px] leading-4 text-muted-foreground">
-          <span className="engraved-label shrink-0">plan</span>
+          <span className="engraved-label normal-case! tracking-normal! shrink-0">plan</span>
           <span className="min-w-0 truncate" title={task.planPath}>
             {task.status === TASK_STATUS.PLANNING ? 'waiting for ' : ''}{basename(task.planPath)}
             {task.status === TASK_STATUS.PLANNING && task.autoChunk ? ', then chunks' : ''}
