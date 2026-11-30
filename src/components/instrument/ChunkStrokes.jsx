@@ -22,12 +22,18 @@ const STROKES = {
   todo: { stroke: INK.faint, strokeWidth: 1 },
 };
 
-export function ChunkStrokes({ states, label }) {
-  const w = Math.max(0, states.length - 1) * PITCH + RUN + PAD * 2;
+const HATCH_BELOW = 4; // a pitch this tight reads as a hatch rule, so the strokes thin out
+
+// maxWidth (px): past it the strokes pack closer instead of the tally growing.
+export function ChunkStrokes({ states, label, maxWidth }) {
+  const gaps = Math.max(0, states.length - 1);
+  const pitch = maxWidth && gaps ? Math.min(PITCH, (maxWidth - RUN - PAD * 2) / gaps) : PITCH;
+  const hatch = pitch < HATCH_BELOW;
+  const w = gaps * pitch + RUN + PAD * 2;
   return (
     <svg role="img" aria-label={label} width={w} height={H} viewBox={`0 0 ${w} ${H}`} className="shrink-0">
       {states.map((s, i) => {
-        const x = PAD + i * PITCH;
+        const x = PAD + i * pitch;
         const rise = s === 'skipped' ? 1 - SKIP_CUT : 1;
         return (
           <line
@@ -39,6 +45,7 @@ export function ChunkStrokes({ states, label }) {
             y2={H * (1 - rise)}
             style={{
               ...(STROKES[s] ?? STROKES.todo),
+              ...(hatch && { strokeWidth: s in STROKES && s !== 'todo' ? 1 : 0.7 }),
               transition: `stroke var(${s === 'live' ? '--ins-warm' : '--ins-cool'}) var(--ins-ease-out)`,
             }}
           />

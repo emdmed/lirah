@@ -65,7 +65,7 @@ export function TabPlanTier({ plan, note, onOpen, onResume, onStop, onShelve, on
         <span className="ml-auto flex h-4 shrink-0 items-center gap-1.5">
           {strokes && (
             <span className="flex items-center gap-1.5 tabular-nums text-muted-foreground" title={strokes.label}>
-              <ChunkStrokes {...strokes} />
+              <ChunkStrokes {...strokes} maxWidth={72} />
               {done}/{total}
             </span>
           )}
