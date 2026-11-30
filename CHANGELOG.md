@@ -4,6 +4,22 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Workspace orrery (FIG.44)** - The free space under the tab list draws the workspace: a body per tab on an orbit, sized by its uncommitted lines, gold for a tab that is working or needs you, with live, needs-you and uncommitted totals. Click a body to switch to that tab.
+- **Master strokes** - The workspace terminal row draws a stroke per tab: ink for a tab that finished the work master sent it, gold for one still on it, faint for the rest. The words now read `drives 3 of 10` for tabs sent work.
+- **Task status filter** - A line under the task composer filters the list: `all`, `backlog`, `planned`, `done`, each with its count (and `planning` while a task is planning). Arrow keys move along it; the choice is kept per workspace. It replaces the done fold.
+- **Artifact papers** - Artifact rows show the saved date, and hovering a name shows a card with its size, page title, save time and keys. `e` now renames an artifact, like F2.
+- **Job step code** - A job card draws a block per step, as wide as the step took: ink for done, gold for running, red for the one that failed, an outline for steps not reached. Hover a block for its time. Jobs started before this update keep the old bar.
+
+### Changed
+
+- **Chunk strokes** - Long plans no longer stretch the row: past 72px the strokes pack closer, down to a hatch rule, and the exact count stays beside them.
+- **Plan rows** - A plan row shows its number (`P / 08`), a stroke per chunk with `done/total`, and the same state tag as the plan's plate. The node chain is in plan detail only.
+- **Task rows** - A title like `Plans: improve the sidebar` sets `PLANS` in its own column. A task with a plan shows it on one line under the title: plan number, chunk strokes, count, stage and `[open]`.
+- **Context chips** - Attached context sits in a well: each chip has an icon for its kind (file, symbol, repo, feature, instructions), file chips have a bar for their share of tokens, and the total is on the right. Cost and breakdown moved to the total's tooltip.
+- **Log days** - In `all logs`, each day opens with its weekday, date, prompts, busiest hour and time working, and each entry ends in a turn mark: a dash as long as the turn when it edited files, a dot when it did not, gold while it runs.
+
 ## [0.51.1] - 2026-11-30
 
 ### Fixed
