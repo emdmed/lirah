@@ -4,6 +4,12 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+## [0.51.1] - 2026-11-30
+
+### Fixed
+
+- **Release build** - v0.51.0 shipped no installers: the startup bundle check failed. The dev-only figure sheets are now left out of production builds and the startup budget is 1.7 MB.
+
 ## [0.51.0] - 2026-11-30
 
 ### Added
