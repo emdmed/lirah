@@ -19,6 +19,7 @@ import { StepSlider } from '../components/instrument/StepSlider';
 import { SegmentBank } from '../components/instrument/SegmentBank';
 import { SplitKey } from '../components/instrument/SplitKey';
 import { ChunkStrokes } from '../components/instrument/ChunkStrokes';
+import { TurnSignal } from '../components/instrument/TurnSignal';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../components/ui/dialog';
 import { TabRow } from '../features/tabs/TabRow';
@@ -47,6 +48,13 @@ const KIT_TREE = [[0, 'src/', null], [1, 'limiter.ts', 'edit-live'], [1, 'schema
 const KIT_CHUNKS = [['done', 'Bundle fonts'], ['done', 'Reticle Lamp'], ['live', 'Orbit Scanner'], ['next', 'Pane legends'], ['queued', 'Status rail', true]];
 // A 10-chunk plan as strokes: seven done, one skipped, one in flight, one queued.
 const KIT_STROKES = [...Array(6).fill('done'), 'skipped', 'done', 'live', 'todo'];
+// Eight turns as [minutes, files edited]; the last is still running.
+const KIT_TURNS = [[2, 1], [1, 0], [9, 4], [1, 0], [22, 7], [4, 2], [1, 0], [6, 3]].map(([min, files], i, all) => ({
+  n: i + 3,
+  startedAt: 0,
+  endedAt: i === all.length - 1 ? null : min * 60000,
+  edited: new Set(Array.from({ length: files }, (_, f) => `f${f}`)),
+}));
 
 // Buttons sheet: every role (inline = .tui-btn, no variant) by every state.
 const BUTTON_ROLES = [['primary', 'default'], ['outline', 'outline'], ['ghost', 'ghost'], ['destructive', 'destructive'], ['destructive-fill', 'destructive-fill'], ['inline', null], ['link', 'link']];
@@ -338,6 +346,9 @@ export function InstrumentKit() {
           </div>
           <div className="px-3 pb-2">
             <ChunkStrokes states={KIT_STROKES} label="7 of 9 chunks implemented, 1 skipped" />
+          </div>
+          <div className="px-3 pb-2">
+            <TurnSignal turns={KIT_TURNS} now={6 * 60000} />
           </div>
         </section>
 

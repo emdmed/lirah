@@ -10,7 +10,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 }));
 vi.mock('../worklog/worklogStore', () => ({ startEntry: vi.fn(), endEntry: vi.fn() }));
 
-const { startAgentHookListener, getFileActivity, getAgentHookState } = await import('./agentHookState');
+const { startAgentHookListener, getFileActivity, getAgentHookState, getTurns } = await import('./agentHookState');
 
 beforeAll(() => startAgentHookListener());
 
@@ -66,5 +66,20 @@ describe('flagged replies', () => {
     stop('f3');
     expect(getAgentHookState('f2').flag).toBeUndefined();
     expect(getAgentHookState('f3').flag).toBeUndefined();
+  });
+});
+
+describe('turn history', () => {
+  it('keeps the last 8 turns, oldest first, and drops the oldest', () => {
+    const send = (payload) => handler({ payload: { sessionId: 't1', payload } });
+    for (let i = 0; i < 10; i++) {
+      send({ hook_event_name: 'UserPromptSubmit', prompt: `p${i}` });
+      send({ hook_event_name: 'Stop' });
+    }
+    const turns = getTurns('t1');
+    expect(turns.map((t) => t.n)).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
+    turns.pop();
+    expect(getTurns('t1')).toHaveLength(8);
+    expect(getTurns('nobody')).toEqual([]);
   });
 });

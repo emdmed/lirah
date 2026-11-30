@@ -98,8 +98,9 @@ function forgetFiles(sessionId) {
 
 // The last few turns per session, from prompt to Stop: what the tools actually
 // did (PostToolUse, so an edit denied at the permission prompt isn't counted).
-const turns = new Map(); // sessionId -> [{ startedAt, endedAt, edited, read, commands }]
-const MAX_TURNS = 5;
+// `n` counts the session's turns from 1, so it still reads right once old ones drop.
+const turns = new Map(); // sessionId -> [{ n, startedAt, endedAt, edited, read, commands }]
+const MAX_TURNS = 8;
 
 // The last state each session had when you looked at it, so the queue only
 // holds what changed while you were looking elsewhere. By sequence number, not
@@ -137,7 +138,7 @@ function recordTouches(sessionId, payload) {
 
 function startTurn(sessionId, at) {
   const list = turns.get(sessionId) || [];
-  const turn = { startedAt: at, endedAt: null, edited: new Set(), read: new Set(), commands: 0 };
+  const turn = { n: (list.at(-1)?.n ?? 0) + 1, startedAt: at, endedAt: null, edited: new Set(), read: new Set(), commands: 0 };
   list.push(turn);
   while (list.length > MAX_TURNS) list.shift();
   turns.set(sessionId, list);
@@ -317,6 +318,11 @@ export function getAgentTranscript(sessionId) {
 // The newest turn, finished or still running.
 export function getLastTurn(sessionId) {
   return (sessionId && turns.get(sessionId)?.at(-1)) || null;
+}
+
+// The turns kept for this session (up to MAX_TURNS), oldest first. A copy.
+export function getTurns(sessionId) {
+  return [...((sessionId && turns.get(sessionId)) || [])];
 }
 
 // Whether this session's agent is waiting on you and you haven't looked yet.
