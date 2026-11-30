@@ -61,7 +61,7 @@ function TabsSection({ live }) {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col pb-1.5">
       <MasterStrip />
-      <TabsSummaryPane live={live} onNewTab={() => dialog.open('newTab', {}, null)} />
+      <TabsSummaryPane live={live} orrery onNewTab={() => dialog.open('newTab', {}, null)} />
     </div>
   );
 }

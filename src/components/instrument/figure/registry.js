@@ -32,6 +32,7 @@ export const FIGURES = Object.freeze({
   41: { key: 'changes-day', title: 'CHANGES THIS DAY' },
   42: { key: 'context-rings', title: 'CONTEXT RINGS' },
   43: { key: 'prompts-week', title: 'WEEK OF PROMPTS' },
+  44: { key: 'workspace', title: 'WORKSPACE' },
 });
 
 // The FIG number for a figure key, e.g. figNumber('sandbox') === 10.

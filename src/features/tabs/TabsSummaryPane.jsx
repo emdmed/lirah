@@ -1,4 +1,4 @@
-import { memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { plural } from '../../lib/plural';
 import { useBookmarks } from '../bookmarks';
@@ -12,11 +12,12 @@ import { getLastTurn, getTurns } from './agentHookState';
 import { useAttentionQueue } from './useAgentAttention';
 import { AUTOPILOT_STATUS, haltWord, planMergeTarget } from '../plans/planModel';
 import { autopilotLamp } from '../plans/parts';
-import { LIVE, OWN_BUSY, remoteLabel, remoteWork, tabActivity, turnSummary } from './tabActivity';
+import { activityLamp, LIVE, OWN_BUSY, remoteLabel, remoteWork, tabActivity, turnSummary } from './tabActivity';
 import { getTabPrompt } from './tabPrompts';
 import { linkRepo, unlinkRepo, useLinkedRepos } from './useLinkedRepos';
 import { useDragReorder } from './useDragReorder';
 import { ROW_KEYS, TabRow } from './TabRow';
+import { Fig44Workspace } from './Fig44Workspace';
 import { rowKeys } from './rowKeys';
 import { useTabPlans } from '../plans/useTabPlans';
 import { usePlansActions } from '../plans/PlansContext';
@@ -63,9 +64,13 @@ export function rowActivity(own, workLabel, tabPlans) {
   return own;
 }
 
+// FIG.44 needs this much of the empty space under the list.
+const ORRERY_MIN = { width: 260, height: 180 };
+
 // `live`: false stops the polls and the clock (a hidden tab's copy of the pane).
-export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHints, live = true }) {
-  const { tabs, workspaceTabs, activeTabId, switchTab, requestCloseTab, reorderTab, renameTab, togglePlanTerminal: flipPlanTerminal } = useTabManager();
+// `orrery`: draw FIG.44 in the empty space under the list, when it fits.
+export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHints, live = true, orrery = false }) {
+  const { tabs, workspaceTabs, workspaces, activeWorkspaceId, activeTabId, switchTab, requestCloseTab, reorderTab, renameTab, togglePlanTerminal: flipPlanTerminal } = useTabManager();
   const closable = tabs.length > 1;
   const { repo, cli, now, refreshRepo } = useTabsSummary(tabs, live);
   const confirm = useConfirm();
@@ -96,6 +101,18 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
   rootOf.current = plans.rootOf;
   const repoRef = useRef(repo);
   repoRef.current = repo;
+
+  // The empty space between the list and the foot, measured for FIG.44.
+  const roomRef = useRef(null);
+  const [room, setRoom] = useState(null);
+  useLayoutEffect(() => {
+    const el = roomRef.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(([entry]) => setRoom({ width: entry.contentRect.width, height: entry.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [orrery]);
+  const orreryFits = orrery && room && room.width >= ORRERY_MIN.width && room.height >= ORRERY_MIN.height;
 
   const commitRename = useCallback((tab, value) => {
     const name = value.trim();
@@ -276,6 +293,7 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
   // Tabs that want you, for the closing line: a stopped run, or a question or permission.
   const faulted = [];
   const waiting = [];
+  const bodies = []; // FIG.44's tabs
   let focusKeys = null;
 
   return (
@@ -311,6 +329,13 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
         if (activity.kind === 'permission') waiting.push({ id: tab.id, name: tabName(tab) });
         const queuePos = active ? -1 : queue.findIndex((q) => q.tabId === tab.id);
         const flag = queue[queuePos]?.flag;
+        const lamp = activityLamp(activity.kind, queuePos >= 0).state;
+        bodies.push({
+          id: tab.id,
+          name: tabName(tab),
+          lines: (repo[tab.id]?.added ?? 0) + (repo[tab.id]?.deleted ?? 0),
+          state: lamp === 'wait' ? 'wait' : lamp === 'on' ? 'live' : null,
+        });
         const trailOpen = !!summary && openTrail === tab.id;
         // Rows unfold only by hand (chevron or →), so the list never jumps as you
         // move or agents start and stop; the lamp and queue outline still show live state.
@@ -359,9 +384,23 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
       })}
       </div>
       {onNewTab && <NewRow label="tab" keys="Ctrl+T" onClick={onNewTab} />}
+      {/* The figure is absolute, so it never props the space open: it hides again when the list grows. */}
+      {orrery && (
+        <div ref={roomRef} className="relative min-h-0 flex-1 overflow-hidden">
+          {orreryFits && (
+            <Fig44Workspace
+              tabs={bodies}
+              workspace={workspaces.find((w) => w.id === activeWorkspaceId)?.name}
+              width={room.width - 24}
+              onSwitch={switchTab}
+              className="absolute bottom-1 left-3"
+            />
+          )}
+        </div>
+      )}
 
       {/* Closing line, pinned to the pane's foot: drawn only while a tab needs you, the legend is open or a row has focus. */}
-      <div className={`sticky bottom-0 mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 bg-[var(--ins-panel)] px-3 pt-2 pb-1 text-[11px] tabular-nums ${faulted.length || waiting.length || showKey || focusKeys ? 'edge-t-engraved' : ''}`}>
+      <div className={`sticky bottom-0 mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 bg-[var(--ins-panel)] px-3 pt-2 pb-1 text-[11px] tabular-nums ${faulted.length || (waiting.length && !orreryFits) || showKey || focusKeys ? 'edge-t-engraved' : ''}`}>
         {/* What the row readout's marks mean, drawn with the marks themselves. */}
         {showKey && (
           <span id="tab-marks-legend" className="flex basis-full flex-wrap items-center gap-x-4 gap-y-1.5 pb-1.5 text-muted-foreground">
@@ -376,7 +415,8 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
         {/* Only the tabs that want you, named; clicking a name selects its row, which unfolds the reason. */}
         {[
           { label: 'run stopped', lamp: 'fault', tone: 'text-[var(--ins-fault)]', hover: 'hover:text-[var(--ins-fault)]', rows: faulted },
-          { label: 'needs you', lamp: 'wait', tone: 'text-[var(--ins-warn)]', hover: 'hover:text-[var(--ins-warn)]', rows: waiting },
+          // FIG.44 names the waiting tabs and counts them, so the foot doesn't repeat it.
+          { label: 'needs you', lamp: 'wait', tone: 'text-[var(--ins-warn)]', hover: 'hover:text-[var(--ins-warn)]', rows: orreryFits ? [] : waiting },
         ].filter((g) => g.rows.length > 0).map((g) => (
           <span key={g.label} className="flex items-center gap-1">
             <span className="flex items-center pl-1 pr-1.5"><Lamp state={g.lamp} settled /></span>
