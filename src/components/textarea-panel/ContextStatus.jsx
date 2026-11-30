@@ -7,7 +7,6 @@ import { PromptToolbar } from "./PromptToolbar";
 import { ContextChips } from "./ContextChips";
 import { ModeSegment, InputModeSwitch } from "./ModeSegment";
 import { MODE_TOKENS, FILE_STATE_LABELS, FILE_STATE_ORDER } from "./FileStateSelector";
-import { PaneInfo } from "../PaneInfo";
 import { PaneLegend } from "../instrument/PaneLegend";
 import { KeyChord } from "../instrument/Keycap";
 import { Lamp } from "../instrument/Lamp";
@@ -55,7 +54,10 @@ const GHOST = "inline-flex items-center gap-1.5 h-5 shrink-0 font-mono text-[11p
  *     INSTRUCTIONS   [template Bugfix ×]
  *   ─────────────────────────────────────────────────────────────────────────
  *     instructions ▾  saved sets ▾  ✦  keep  peek  insert
- *   ─ i insert ✦ p peek ✦ k keep ──────────────────────── ~702 tok <$0.01 ─
+ *   ─ i insert ✦ p peek ✦ k keep ──────────────────────────────────────────
+ *
+ * The rows sit in a well; on its right, behind a hairline, the token total
+ * of what gets appended (hover for the breakdown and cost).
  *
  * Files are listed by name; more than FILE_NAME_LIMIT fold to a tally while
  * the files pane shows them. Alt+3 lands on the manifest; there i / p / k
@@ -317,7 +319,16 @@ export const ContextStatus = memo(function ContextStatus({
       </p>
     );
   } else if (rows.length > 0) {
-    manifest = <dl className="flex flex-col gap-y-2">{rows}</dl>;
+    manifest = (
+      <div className="ins-well flex items-stretch px-2 py-1.5">
+        <dl className="flex flex-col gap-y-2 min-w-0 flex-1">{rows}</dl>
+        {hasContext && (
+          <div className="ml-3 pl-3 shrink-0 flex items-center border-l border-[var(--ins-edge)]">
+            <TokenCostEstimate well promptBase={promptBase} textareaContent={NO_PROMPT} projectPath={currentPath} />
+          </div>
+        )}
+      </div>
+    );
   } else if (hasContext) {
     // Context with nothing to list (shouldn't happen): peek shows it.
     manifest = (
@@ -476,12 +487,6 @@ export const ContextStatus = memo(function ContextStatus({
         >
           <FrameHints hints={hints} />
         </span>
-      )}
-
-      {hasContext && (
-        <PaneInfo>
-          <TokenCostEstimate promptBase={promptBase} textareaContent={NO_PROMPT} projectPath={currentPath} />
-        </PaneInfo>
       )}
     </div>
   );

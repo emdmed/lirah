@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { basename, getRelativePath } from "../../utils/pathUtils";
 import { FILE_STATE_LABELS, FILE_STATE_ORDER } from "./FileStateSelector";
-import { Lamp } from "../instrument/Lamp";
+import { Chat, Code, File, Files, Folder } from "@/components/icons";
+import { tokenBarScale } from "./contextSummary";
 import { fmtTokens } from "@/features/file-analysis/Fig19Detail";
 
 const NO_EXTRAS = [];
@@ -27,20 +28,27 @@ function fileLevel(fileSymbols, abs) {
   const tokens = fileSymbols?.getLevelTokens(abs);
   if (!tokens) return null;
   const mode = fileSymbols.getLineCount(abs) >= 300 ? fileSymbols.getFileViewMode(abs) : "whole";
-  return tokens[mode] == null ? null : `${LEVEL_SHORT[mode] || "full"} ${fmtTokens(tokens[mode])}`;
+  return tokens[mode] == null ? null : { label: LEVEL_SHORT[mode] || "full", tokens: tokens[mode] };
 }
 // A hairline before each control splits a chip into its hit zones: name, intent, ×.
 const SEGMENT = "shadow-[inset_1px_0_0_var(--tui-line)] hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 const REMOVE = cn(SEGMENT, "flex items-center justify-center shrink-0 text-muted-foreground hover:text-foreground");
-// The lamp's crosshair overhangs its ring by 4px; the margins keep it off the frame and the name.
-const LAMP = "ml-2 mr-1 shrink-0";
+// The kind icon leads the chip; the kind word lives in the chip's title.
+const ICON = "ml-1.5 shrink-0 text-muted-foreground";
+const EXTRA_ICONS = { feature: Files, template: Chat, instructions: Chat };
 const NAME = "px-1.5 truncate max-w-[32ch] text-foreground";
+// The name's box, so the token bar can sit under it without being clipped by the truncation.
+const LABEL = "relative self-stretch flex items-center min-w-0";
+const BAR = "absolute left-1.5 bottom-px h-[2px] bg-[var(--ins-legend)]";
+// One character of the 11px mono label.
+const CH = 6.6;
 
 /**
  * The prompt's attached context as removable chips: files (with their
- * EDIT/READ/COPY state, click to cycle; led by a reticle, then the detail
- * level and tokens when `fileSymbols` (useFileSymbols) knows them) and
- * picked code elements. `extras`
+ * EDIT/READ/COPY state, click to cycle; then the detail level and tokens
+ * when `fileSymbols` (useFileSymbols) knows them, with a bar under the name
+ * on one token scale for the list) and picked code elements. Each chip is
+ * led by its kind's icon. `extras`
  * adds other things the prompt carries ({ key, tag, name, detail, title, onRemove }:
  * linked repos, the instruction template), so the list can be the
  * whole manifest.
@@ -86,16 +94,22 @@ export function ContextChips({
     );
   }
 
+  const levels = files.map((f) => fileLevel(fileSymbols, f.abs));
+  const scale = tokenBarScale(files.map((f, i) => ({ tokens: levels[i]?.tokens, labelWidth: Math.min(f.name.length, 32) * CH })));
+
   return (
     <ul className={cn("flex flex-wrap overflow-y-auto", sz.list)} aria-label="Context attached to the prompt">
-      {files.map(({ abs, name, rel, state }) => {
+      {files.map(({ abs, name, rel, state }, i) => {
         const next = FILE_STATE_ORDER[(FILE_STATE_ORDER.indexOf(state) + 1) % FILE_STATE_ORDER.length];
         const on = state === DEFAULT_STATE;
-        const level = fileLevel(fileSymbols, abs);
+        const level = levels[i];
         return (
-          <li key={abs} className={cn(CHIP, sz.chip)} style={on ? INK_FRAME : undefined} title={rel}>
-            <Lamp state="on" className={cn(LAMP, !on && "ins-lamp-muted")} />
-            <span className={NAME}>{name}</span>
+          <li key={abs} className={cn(CHIP, sz.chip)} style={on ? INK_FRAME : undefined} title={`file · ${rel}`}>
+            <File size={12} className={cn(ICON, on && "text-foreground")} aria-hidden />
+            <span className={LABEL}>
+              <span className={NAME}>{name}</span>
+              {level && <span className={BAR} style={{ width: level.tokens * scale }} aria-hidden />}
+            </span>
             <button
               type="button"
               onClick={() => onSetFileState?.(abs, next)}
@@ -106,7 +120,7 @@ export function ContextChips({
             >
               {FILE_STATE_LABELS[state]}
             </button>
-            {level && <span className="pr-1.5 shrink-0 whitespace-nowrap tabular-nums text-[var(--ins-faint)]">{level}</span>}
+            {level && <span className="pr-1.5 shrink-0 whitespace-nowrap tabular-nums text-[var(--ins-faint)]">{level.label} {fmtTokens(level.tokens)}</span>}
             {onRemoveFile && (
               <button type="button" onClick={() => onRemoveFile(abs)} aria-label={`Remove ${name} from context`} className={cn(REMOVE, sz.remove)}>
                 ×
@@ -118,8 +132,8 @@ export function ContextChips({
       {elements.map(({ filePath, rel, el }) => {
         const lines = el.line === el.endLine ? `${el.line}` : `${el.line}-${el.endLine}`;
         return (
-          <li key={`${filePath}:${el.key}`} className={cn(CHIP, sz.chip)} title={`${rel}:${lines} (${el.type})`}>
-            <span className="pl-1.5 text-muted-foreground">{el.type}</span>
+          <li key={`${filePath}:${el.key}`} className={cn(CHIP, sz.chip)} title={`${el.type} · ${rel}:${lines}`}>
+            <Code size={12} className={ICON} aria-hidden />
             <span className={NAME}>{el.displayName}</span>
             {onRemoveElement && (
               <button type="button" onClick={() => onRemoveElement(filePath, el.key)} aria-label={`Remove ${el.displayName} from context`} className={cn(REMOVE, sz.remove)}>
@@ -129,9 +143,11 @@ export function ContextChips({
           </li>
         );
       })}
-      {extras.map(({ key, tag, name, detail, title, onRemove }) => (
-        <li key={key} className={cn(CHIP, sz.chip)} title={title || name}>
-          <span className="pl-1.5 text-muted-foreground">{tag}</span>
+      {extras.map(({ key, tag, name, detail, title, onRemove }) => {
+        const KindIcon = EXTRA_ICONS[tag] || Folder;
+        return (
+        <li key={key} className={cn(CHIP, sz.chip)} title={`${tag} · ${title || name}`}>
+          <KindIcon size={12} className={ICON} aria-hidden />
           <span className={NAME}>{name}</span>
           {detail && <span className="pr-1.5 shrink-0 whitespace-nowrap tabular-nums text-[var(--ins-faint)]">{detail}</span>}
           {onRemove && (
@@ -140,7 +156,8 @@ export function ContextChips({
             </button>
           )}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
