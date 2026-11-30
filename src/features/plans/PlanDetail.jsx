@@ -15,7 +15,9 @@ import {
 import { plateNumber, plateState } from './planPlate';
 import { basename } from '../../utils/pathUtils';
 import { formatAgo, formatDuration } from '../../lib/formatDuration';
-import { chunkRuler } from './Fig16Chunks';
+import { chunkRuler, chunkStrokes } from './Fig16Chunks';
+import { ChunkStrokes } from '../../components/instrument/ChunkStrokes';
+import { useTick } from '../../hooks/useTick';
 import { useTaskForPlan } from '../tasks/TasksContext';
 import { AutopilotStrip } from './AutopilotStrip';
 import { Fig20Timeline } from './Fig20Timeline';
@@ -463,6 +465,8 @@ export function PlanDetail({ plan }) {
         </div>
         {plan.summary && <Prose text={plan.summary} clamp={3} className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground" />}
 
+        {total > 0 && <PlateTotals plan={plan} done={done} total={total} now={inFlight[0] ?? plan.chunks.find((c) => c.id === nextId)} />}
+
         {/* A live run sits right under what it's running. */}
         {runUp && <div className="mt-3">{strip}</div>}
 
@@ -572,6 +576,36 @@ export function PlanDetail({ plan }) {
       )}
 
       {!finished && chunksBlock}
+    </div>
+  );
+}
+
+// Past a day the stage's age reads 1d 4h; under it, as every other duration here.
+const stageAge = (ms) => {
+  const h = Math.floor(ms / 3600000) % 24;
+  return ms >= 86400000 ? `${formatAgo(ms)}${h ? ` ${h}h` : ''}` : formatDuration(ms);
+};
+
+/** The plate's lower half: a stroke per chunk with the chunk in hand (`now`, if any), then a hairline and three totals. */
+function PlateTotals({ plan, done, total, now }) {
+  const strokes = chunkStrokes(plan);
+  const stop = planLifecycle(plan).at(-1);
+  const age = useTick() - stop.at;
+  const totals = [['done', `${done}/${total}`], ['stage', stop.stage], [`${stop.stage} for`, stageAge(age)]];
+  return (
+    <div className="mt-3 flex flex-col gap-2.5">
+      <div className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground" title={strokes.label}>
+        <ChunkStrokes {...strokes} />
+        {now && <span className="min-w-0 truncate tabular-nums">chunk {now.n} · {now.title}</span>}
+      </div>
+      <dl className="flex flex-wrap gap-x-6 gap-y-2 border-t border-[var(--ins-edge)] pt-2.5">
+        {totals.map(([label, value]) => (
+          <div key={label} className="flex flex-col gap-1.5">
+            <dt className="engraved-label">{label}</dt>
+            <dd className="text-[17px] leading-none tabular-nums text-foreground">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
