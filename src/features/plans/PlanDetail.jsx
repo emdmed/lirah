@@ -9,9 +9,11 @@ import { PlanGitSection } from './PlanGitSection';
 import { ProgressReadout, Prose, Section } from './parts';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
-  AUTOPILOT_STATUS, CHUNK_STATUS, isAutopilotLive, nextChunkId, PLAN_STAGE, planLifecycle, shortDate, planProgress, planStarted, SPLIT_STATUS,
+  AUTOPILOT_STATUS, CHUNK_STATUS, isAutopilotLive, nextChunkId, PLAN_STAGE, planLifecycle, planMonth, shortDate, planProgress, planStarted, SPLIT_STATUS,
   UNTITLED_PLAN,
 } from './planModel';
+import { plateNumber, plateState } from './planPlate';
+import { basename } from '../../utils/pathUtils';
 import { formatAgo, formatDuration } from '../../lib/formatDuration';
 import { chunkRuler } from './Fig16Chunks';
 import { useTaskForPlan } from '../tasks/TasksContext';
@@ -26,7 +28,7 @@ import { usePlanCommitFiles } from './usePlanCommitFiles';
 import { useUncommitted } from './useUncommitted';
 import { ChunkRow, DoneRun } from './ChunkRow';
 import { BUSY, useBusy, usePlanPane, useStarting } from './PlanPaneContext';
-import { usePlansActions } from './PlansContext';
+import { usePlans } from './PlansContext';
 import { isNoGit, planGit } from './planGit';
 import { isDraftPath } from './planPrompts';
 import { openDraftFiles } from './usePlanFiles';
@@ -94,7 +96,9 @@ function chunkSegments(chunks, open) {
 export function PlanDetail({ plan }) {
   const pane = usePlanPane();
   const { repoRoot } = pane;
-  const { runSplit, setGitConfig, removePlanRepo, stopAutopilot, dismissAutopilot, updatePlan, shelvePlan, cancelPlan } = usePlansActions();
+  const { plans, runSplit, setGitConfig, removePlanRepo, stopAutopilot, dismissAutopilot, updatePlan, shelvePlan, cancelPlan } = usePlans(repoRoot);
+  const plateN = plateNumber(plans, plan.id);
+  const plateTag = plateState(plan);
   const { tabs, switchTab } = useTabManager();
   const toast = useToast();
   const dialogs = useDialogStore();
@@ -431,15 +435,37 @@ export function PlanDetail({ plan }) {
           </form>
         )}
 
-        {/* Identity first: the title, and what the plan is for. */}
-        {/* The plan's name is a proper name: Spectral italic, the pane's largest type. */}
-        <h3 className="ins-name mt-3.5 text-[17px] leading-tight text-foreground wrap-anywhere">{plan.title || UNTITLED_PLAN}</h3>
+        {/* Identity first, as a plate: name and record on the left, number and run state on the right. */}
+        <div className="mt-3.5 flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            {/* The plan's name is a proper name: Spectral italic, the pane's largest type. */}
+            <h3 className="ins-name text-[26px] leading-tight text-foreground wrap-anywhere">{plan.title || UNTITLED_PLAN}</h3>
+            <div className="mt-2 flex flex-col gap-1 font-[family-name:var(--font-legend)] text-[11px] uppercase tabular-nums text-muted-foreground">
+              <span className="truncate">{basename(repoRoot)} · {planMonth(plan.createdAt)}</span>
+              <span className="truncate" title={plan.importedFrom?.path}>{plan.importedFrom?.path ? basename(plan.importedFrom.path) : plan.id}</span>
+              <LifecycleLine plan={plan} />
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            {plateN != null && (
+              <span aria-label={`Plan ${plateN}`} className="font-[family-name:var(--font-legend)] text-[30px] font-medium leading-none tabular-nums text-foreground">
+                P <span className="text-[var(--ins-faint)]">/</span> {String(plateN).padStart(2, '0')}
+              </span>
+            )}
+            {/* Lit only while a run is going; every other state is ink. */}
+            <span
+              role="status"
+              className={`border border-current px-1.5 py-1 font-[family-name:var(--font-legend)] text-[11px] uppercase leading-none ${plateTag === 'auto-pilot' ? 'text-[var(--ins-lamp)]' : 'text-foreground'}`}
+            >
+              {plateTag}
+            </span>
+          </div>
+        </div>
         {plan.summary && <Prose text={plan.summary} clamp={3} className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground" />}
 
         {/* A live run sits right under what it's running. */}
         {runUp && <div className="mt-3">{strip}</div>}
 
-        <LifecycleLine plan={plan} />
         {(finished || plan.cancelledAt) && <CompleteStamp plan={plan} arrived={stampArrived} />}
 
         {/* What needs you, in one line: live state is a box (DESIGN.md rule 10). */}
@@ -580,7 +606,7 @@ function LifecycleLine({ plan }) {
   const stops = planLifecycle(plan, useTaskForPlan(plan.id));
   const openPr = () => import('@tauri-apps/plugin-opener').then(({ openUrl }) => openUrl(plan.pr.url));
   return (
-    <p aria-label="Plan lifecycle" className="mt-2 flex flex-wrap items-baseline gap-x-1 text-[11px] tabular-nums text-muted-foreground">
+    <p aria-label="Plan lifecycle" className="flex flex-wrap items-baseline gap-x-1">
       {stops.map((s, i) => (
         <span key={s.stage} className="whitespace-nowrap">
           {i > 0 && <span>─{formatAgo(s.at - stops[i - 1].at)}→ </span>}
