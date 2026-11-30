@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Agent, Branch, ChevronDown, ChevronRight, Link, Plan } from '@/components/icons';
 import { cn } from '../../lib/utils';
 import { plural } from '../../lib/plural';
@@ -15,6 +15,8 @@ import { RoleChip } from './RoleMenu';
 import { RowMenu } from './RowMenu';
 import { WorktreeMenu } from './WorktreeMenu';
 import { TurnTrail } from './TurnTrail';
+import { TabPapers } from './TabPapers';
+import { Tooltip, TooltipTrigger } from '../../components/ui/tooltip';
 import { isSettledPlan, TabPlanTier } from '../plans/TabPlanTier';
 
 // Line counts past four digits read as a size, not a number: +146812 → +147k.
@@ -114,14 +116,14 @@ export const ROW_KEYS = [
  * One tab in the tabs summary pane: what it is doing, its branch, its agent's
  * latest turn, the plans it is working through and another agent working in its
  * repo. `contextFill` (0..1, or null) is its agent's context window, drawn as a
- * moon. `compact` folds a tab that is neither current nor selected to its first line. `drag` is
+ * moon, and `context` its { used, max, ratio } for the papers card. `compact` folds a tab that is neither current nor selected to its first line. `drag` is
  * useDragReorder's result; `actions` the pane's handlers.
  * Memoized: the pane re-renders on its 1s clock, so activity and the turn
  * summary come in as primitives and a row only redraws when what it shows
  * (a running "since" or duration included) changes.
  */
 export const TabRow = memo(function TabRow({
-  tab, index, name, info, contextFill, autoCommit, activityKind, activityLabel, activitySince, activityQuestion, workLabel, active, linked, closable, queuePos, flag,
+  tab, index, name, info, contextFill, context, autoCommit, activityKind, activityLabel, activitySince, activityQuestion, workLabel, active, linked, closable, queuePos, flag,
   turn, summaryText, summaryRunning, trailOpen, renaming, roleMenuOpen, worktreeMenuOpen, plans, pendingPlans, compact, drag, actions,
 }) {
   const activity = { kind: activityKind, label: activityLabel, since: activitySince };
@@ -168,16 +170,9 @@ export const TabRow = memo(function TabRow({
     }[hit.label]);
   };
 
-  const tooltip = [
-    tab.note,
-    tab.projectPath,
-    flag,
-    `${activity.label}${activity.since ? ` · ${activity.since}` : ''}`,
-    compact && info?.branch && `branch ${info.branch}`,
-    summary && (compact || !showTrail) && `last turn: ${summary.text}`,
-    workLabel && activity.kind !== 'remote' && workLabel,
-    `Double-click or F2 to rename${closable ? ' · drag to reorder' : ''}`,
-  ].filter(Boolean).join('\n');
+  // The papers card stays shut while the row is being renamed, dragged or has a menu open.
+  const [papersOpen, setPapersOpen] = useState(false);
+  const papersBlocked = renaming || roleMenuOpen || worktreeMenuOpen || drag.dragIndex != null;
 
   // What a screen reader hears for the row: its children are presentational.
   const ariaLabel = [
@@ -211,7 +206,10 @@ export const TabRow = memo(function TabRow({
   );
 
   return (
-    // A div, not a <button>: it holds the rename input and other controls.
+    <Tooltip open={papersOpen && !papersBlocked} onOpenChange={setPapersOpen}>
+    {/* Pointer only, like the title it replaced: j/k through the list opens no cards. */}
+    <TooltipTrigger asChild onFocus={(e) => e.preventDefault()}>
+    {/* A div, not a <button>: it holds the rename input and other controls. */}
     <div
       role="option"
       aria-selected={active}
@@ -233,7 +231,6 @@ export const TabRow = memo(function TabRow({
           actions.closeTab(tab.id);
         }
       }}
-      title={tooltip}
       aria-keyshortcuts="Enter r x l t w a f o e d ArrowRight"
       className={cn(
         // A container, so a narrow pane drops the readout's slots before the name or the actions shrink.
@@ -420,5 +417,22 @@ export const TabRow = memo(function TabRow({
         </>
       )}
     </div>
+    </TooltipTrigger>
+    {papersOpen && !papersBlocked && (
+      <TabPapers
+        tab={tab}
+        index={index}
+        name={name}
+        activity={activity}
+        info={info}
+        context={context}
+        plan={cardPlans[0]}
+        flag={flag}
+        lastTurn={summary && (compact || !showTrail) ? summary.text : null}
+        workLabel={activity.kind !== 'remote' ? workLabel : null}
+        closable={closable}
+      />
+    )}
+    </Tooltip>
   );
 });

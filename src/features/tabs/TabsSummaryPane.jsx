@@ -6,7 +6,7 @@ import { useToast } from '../toast';
 import { tabDisplayName, useTabManager } from './TabContext';
 import { useTabsSummary } from './useTabsSummary';
 import { getTabSession } from './terminalActivity';
-import { getTabContextFill } from './tabContextFill';
+import { getTabContextFill, getTabContextUsage } from './tabContextFill';
 import { getTabAutoCommit } from './tabAutoCommit';
 import { getLastTurn } from './agentHookState';
 import { useAttentionQueue } from './useAgentAttention';
@@ -323,6 +323,7 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
             info={repo[tab.id]}
             // The moon is the agent's context window: no agent, no moon.
             contextFill={cli[tab.id] ? getTabContextFill(tab.id) : null}
+            context={cli[tab.id] ? getTabContextUsage(tab.id) : null}
             autoCommit={getTabAutoCommit(tab.id)}
             activityKind={activity.kind}
             activityLabel={activity.label}
