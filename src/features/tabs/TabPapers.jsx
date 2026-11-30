@@ -26,7 +26,7 @@ export function TabPapers({ tab, index, name, activity, info, context, turns, pl
       </span>
     )],
     ['branch', info?.branch && (
-      <span className="flex min-w-0 gap-1">
+      <span className="flex min-w-0 gap-[1ch]">
         <span className="min-w-0 truncate">{info.branch}</span>
         <span className="shrink-0 whitespace-nowrap tabular-nums">
           · {info.files === 0 ? 'clean' : `${plural(info.files, 'file')} · +${info.added} −${info.deleted}`}

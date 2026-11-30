@@ -437,8 +437,10 @@ export function PlanDetail({ plan }) {
           </form>
         )}
 
-        {/* Identity first, as a plate: name and record on the left, number and run state on the right. */}
-        <div className="mt-3.5 flex items-start gap-3">
+        {/* Identity first, as a plate: name and record on the left, number and run state on the right.
+            In a narrow pane the number and tag take their own row above the name. */}
+        <div className="@container mt-3.5">
+        <div className="flex items-start gap-3 @max-[300px]:flex-col-reverse @max-[300px]:items-stretch">
           <div className="min-w-0 flex-1">
             {/* The plan's name is a proper name: Spectral italic, the pane's largest type. */}
             <h3 className="ins-name text-[26px] leading-tight text-foreground wrap-anywhere">{plan.title || UNTITLED_PLAN}</h3>
@@ -448,7 +450,7 @@ export function PlanDetail({ plan }) {
               <LifecycleLine plan={plan} />
             </div>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <div className="flex shrink-0 flex-col items-end gap-1.5 @max-[300px]:flex-row @max-[300px]:items-center @max-[300px]:justify-between">
             {plateN != null && (
               <span aria-label={`Plan ${plateN}`} className="font-[family-name:var(--font-legend)] text-[30px] font-medium leading-none tabular-nums text-foreground">
                 P <span className="text-[var(--ins-faint)]">/</span> {String(plateN).padStart(2, '0')}
@@ -463,9 +465,10 @@ export function PlanDetail({ plan }) {
             </span>
           </div>
         </div>
-        {plan.summary && <Prose text={plan.summary} clamp={3} className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground" />}
-
+        </div>
         {total > 0 && <PlateTotals plan={plan} done={done} total={total} now={inFlight[0] ?? plan.chunks.find((c) => c.id === nextId)} />}
+        {/* What the plan is for, right under the plate. */}
+        {plan.summary && <Prose text={plan.summary} clamp={3} className="mt-3 text-[11px] leading-relaxed text-muted-foreground" />}
 
         {/* A live run sits right under what it's running. */}
         {runUp && <div className="mt-3">{strip}</div>}

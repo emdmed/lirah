@@ -405,9 +405,10 @@ export const TabRow = memo(function TabRow({
           {/* Tier 3: one status line, always there so the row keeps its height.
               Click the turn for the files it edited. */}
           <div className="flex min-w-0 items-start">
-            {/* The session's turns, newest kept when the slot clips; -mr-4 leaves 8px before the status line's own indent. */}
+            {/* The session's turns, newest kept when the slot clips; -mr-4 leaves 8px before the status line's own indent.
+                Hidden under a 260px pane: the row's own box is about 35px narrower than the pane. */}
             {turns.length > 0 && (
-              <span className="ml-6 -mr-4 flex h-4 max-w-[96px] shrink-0 items-center justify-end overflow-hidden @max-[260px]:hidden">
+              <span className="ml-6 -mr-4 flex h-4 max-w-[96px] shrink-0 items-center justify-end overflow-hidden @max-[225px]:hidden">
                 <TurnSignal turns={turns} />
               </span>
             )}

@@ -27,6 +27,7 @@ export function TurnSignal({ turns, now = Date.now() }) {
     <span role="img" aria-label={label} className="inline-flex shrink-0 items-center" style={{ gap: GAP, height: H }}>
       {marks.map((m) => (
         <span
+          className="ins-round" // the app squares every corner without it
           key={m.title}
           title={m.title}
           data-mark={m.files ? 'dash' : 'dot'}
