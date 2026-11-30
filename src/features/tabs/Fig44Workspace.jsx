@@ -7,15 +7,15 @@ import { plural } from '../../lib/plural';
 // round the workspace, first tab at 12 o'clock, clockwise. A body's size is
 // its uncommitted lines (a hollow ring when clean); a working tab is a gold
 // star, one waiting on you a gold ring with a dotted halo, as the row lamp.
-// Leaders name at most three bodies in a column on the right; three totals
+// Leaders name at most three bodies: upper-half bodies in a row above the
+// orbit, lower-half ones in a row below, so no leader crosses it; three totals
 // sit under the drawing. Nothing moves: a state change only recolours.
 
-const LABELS_W = 112; // the label column
+const LABEL_W = 92; // room one label wants in its row
+const LABELS_H = 42; // a label row above or below the orbit
 const PAD = 14; // room outside the orbit for the ordinals
 const ORD = 11; // how far outside the orbit an ordinal sits
-const ROW = 26;
-const MAX_W = 320;
-const MAX_RX = 70;
+const CHROME = 62; // the FIG. label and the totals under the drawing
 const CAPS = 'font-[family-name:var(--font-legend)] text-[9.5px] uppercase tracking-wider text-faint';
 
 /** Degrees of the i-th of n bodies (i from 1): the first at 12 o'clock, then clockwise. */
@@ -100,26 +100,55 @@ function Body({ b, onSwitch }) {
 }
 
 /**
- * `tabs` in tab order: { id, name, lines, state }. `width` is the room the
- * figure has; `onSwitch(id)` brings a tab forward. Compact figures draw nothing.
+ * `tabs` in tab order: { id, name, lines, state }. `width` (and `height`, when
+ * bounded) is the room the figure has: the orbit grows to fill it, the type
+ * stays its size. `onSwitch(id)` brings a tab forward. Compact figures draw nothing.
  */
-export function Fig44Workspace({ tabs, workspace = '', width, onSwitch, className }) {
+export function Fig44Workspace({ tabs, workspace = '', width, height = Infinity, onSwitch, className }) {
   const compact = useFigureCompact();
   if (compact || !tabs?.length) return null;
 
-  const W = Math.min(width, MAX_W);
-  const rx = Math.min(MAX_RX, (W - LABELS_W - 2 * PAD) / 2);
+  const W = width;
+  // Which half a body is in doesn't depend on the orbit's size, so the label
+  // rows are known before the orbit is sized to the room they leave.
+  const picked = pickLabels(orbitBodies(tabs, { cx: 0, cy: 0, rx: 1, ry: 1 }));
+  const low = new Set(picked.filter((b) => b.y > 0.01).map((b) => b.id));
+  const top = picked.length > low.size ? LABELS_H : 0;
+  const bottom = low.size ? LABELS_H : 0;
+  // ry is rx / 2, so the drawing is top + bottom + rx + 2 * PAD tall.
+  const rx = Math.max(20, Math.min((W - 2 * PAD) / 2, height - CHROME - top - bottom - 2 * PAD));
   const ry = rx / 2;
-  const H = Math.max(2 * (ry + PAD), 3 * ROW + 6);
-  const cx = PAD + rx;
-  const cy = H / 2;
-  const elbow = cx + rx + PAD + 2;
-  const labelX = elbow + 10;
+  const H = top + bottom + 2 * (ry + PAD);
+  const cx = W / 2;
+  const cy = top + PAD + ry;
 
   const bodies = orbitBodies(tabs, { cx, cy, rx, ry });
-  // Rows run top to bottom in the bodies' own order, so leaders don't cross.
-  const labels = pickLabels(bodies).sort((a, b) => a.y - b.y);
-  const rowY = (i) => cy + (i - (labels.length - 1) / 2) * ROW - 4;
+  // Columns run left to right in the bodies' own order, so leaders don't cross.
+  const labelled = bodies.filter((b) => picked.some((p) => p.id === b.id)).sort((a, b) => a.x - b.x);
+  // dir -1 is the row above (`edge` its bottom), 1 the row below (`edge` its top).
+  const labelRow = (row, dir, edge) => {
+    // Each label sits over its own body, nudged only to stay in the figure and clear of its neighbours.
+    const col = Math.min(LABEL_W, W / (row.length || 1));
+    const xs = row.map((b) => b.x);
+    xs.forEach((x, i) => { xs[i] = Math.max(x, i ? xs[i - 1] + col : col / 2); });
+    for (let i = xs.length - 1; i >= 0; i--) xs[i] = Math.min(xs[i], i < xs.length - 1 ? xs[i + 1] - col : W - col / 2);
+    return row.map((b, i) => {
+      const x = xs[i];
+      const elbow = edge - dir * 2;
+      // The leader runs straight from the body when any part of the label is over it.
+      const lx = Math.max(x - col / 2 + 6, Math.min(b.x, x + col / 2 - 6));
+      const d = Math.hypot(lx - b.x, elbow - b.y) || 1;
+      const off = b.r + 4;
+      const nameY = dir < 0 ? 12 : edge + 22;
+      return (
+        <g key={b.id} aria-hidden="true" className="cursor-pointer" onClick={() => onSwitch?.(b.id)}>
+          <Leader points={[[b.x + ((lx - b.x) / d) * off, b.y + ((elbow - b.y) / d) * off], [lx, elbow], [lx, edge + dir * 8]]} color={INK.muted} />
+          <text x={x} y={nameY} textAnchor="middle" className="ins-name" style={{ fontSize: 12, fill: INK.fg }}>{clip(b.name, Math.floor((col - 8) / 6))}</text>
+          <T x={x} y={nameY + 12} anchor="middle" color={b.state ? INK.lamp : INK.faint} tracking={0.4}>{bodyWord(b).toUpperCase()}</T>
+        </g>
+      );
+    });
+  };
 
   const live = tabs.filter((t) => t.state === 'live').length;
   const waiting = tabs.filter((t) => t.state === 'wait').length;
@@ -139,19 +168,8 @@ export function Fig44Workspace({ tabs, workspace = '', width, onSwitch, classNam
         <circle cx={cx} cy={cy} r={4.5} style={{ fill: INK.paper, stroke: INK.muted, strokeWidth: 0.8 }} />
         <circle cx={cx} cy={cy} r={1.6} style={{ fill: INK.muted }} />
         <T x={cx} y={cy + 17} anchor="middle" color={INK.faint} halo>{clip(workspace, Math.floor((2 * rx - 12) / 7))}</T>
-        {labels.map((b, i) => {
-          const y = rowY(i);
-          // The leader leaves the body's rim on the way to its row.
-          const d = Math.hypot(elbow - b.x, y - b.y) || 1;
-          const off = b.r + 4;
-          return (
-            <g key={b.id} aria-hidden="true" className="cursor-pointer" onClick={() => onSwitch?.(b.id)}>
-              <Leader points={[[b.x + ((elbow - b.x) / d) * off, b.y + ((y - b.y) / d) * off], [elbow, y], [labelX - 6, y]]} color={INK.muted} />
-              <text x={labelX} y={y + 4} className="ins-name" style={{ fontSize: 12, fill: INK.fg }}>{clip(b.name, Math.floor((W - labelX) / 6))}</text>
-              <T x={labelX} y={y + 16} color={b.state ? INK.lamp : INK.faint} tracking={0.4}>{bodyWord(b).toUpperCase()}</T>
-            </g>
-          );
-        })}
+        {labelRow(labelled.filter((b) => !low.has(b.id)), -1, top)}
+        {labelRow(labelled.filter((b) => low.has(b.id)), 1, H - bottom)}
         {bodies.map((b) => b.ordinal && (
           <text key={b.id} x={b.ordinal.x} y={b.ordinal.y + 3} textAnchor="middle" aria-hidden="true" style={{ fontFamily: 'var(--font-legend)', fontSize: 8, fill: INK.faint }}>{b.n}</text>
         ))}

@@ -65,7 +65,7 @@ export function rowActivity(own, workLabel, tabPlans) {
 }
 
 // FIG.44 needs this much of the empty space under the list.
-const ORRERY_MIN = { width: 260, height: 180 };
+const ORRERY_MIN = { width: 260, height: 200 };
 
 // `live`: false stops the polls and the clock (a hidden tab's copy of the pane).
 // `orrery`: draw FIG.44 in the empty space under the list, when it fits.
@@ -392,6 +392,7 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
               tabs={bodies}
               workspace={workspaces.find((w) => w.id === activeWorkspaceId)?.name}
               width={room.width - 24}
+              height={room.height - 4}
               onSwitch={switchTab}
               className="absolute bottom-1 left-3"
             />
