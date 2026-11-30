@@ -1,10 +1,11 @@
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight } from '@/components/icons';
 import { cn } from '../../lib/utils';
 import { lazyNamed } from '../../lib/lazyNamed';
 import { errorMessage } from '../../lib/errorMessage';
+import { loadJson, saveJson } from '../../lib/storage';
 import { FrameHints } from '../../components/instrument/FrameHints';
 import { Keycap } from '../../components/instrument/Keycap';
+import { Lamp } from '../../components/instrument/Lamp';
 import { PanelButton } from '../../components/instrument/PanelButton';
 import { Scanner } from '../../components/instrument/Scanner';
 import { useConfirm } from '../dialogs/DialogProvider';
@@ -28,10 +29,13 @@ import { planContext } from './planContexts';
 import { useTasks } from './TasksContext';
 import { GLOBAL, isOpen, planFilePath, planRootOf, splitTaskText, TASK_STATUS } from './taskModel';
 import { subscribeQuickTask, takeQuickTask } from './tasksPaneEvents';
-import { TaskRow } from './TaskRow';
+import { TASK_LAMP, TaskRow } from './TaskRow';
 import { useProjectScope } from './useProjectScope';
 
 const PlanContextsDialog = lazyNamed(() => import('./PlanContextsDialog'), 'PlanContextsDialog');
+
+// The status filter chosen in each workspace: { [workspaceId]: 'all' | a task status }.
+const FILTER_KEY = 'nevo-terminal:tasks-filter';
 
 /** The backlog: this workspace's tasks or the global ones, a key away from a plan. */
 export const TasksPane = memo(function TasksPane({ projectPath }) {
@@ -49,7 +53,12 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
   const confirm = useConfirm();
 
   const [openId, setOpenId] = useState(null);
-  const [showDone, setShowDone] = useState(false);
+  const [filters, setFilters] = useState(() => loadJson(FILTER_KEY, {}));
+  const pickFilter = (id) => {
+    const next = { ...filters, [activeWorkspaceId]: id };
+    setFilters(next);
+    saveJson(FILTER_KEY, next);
+  };
   const [contextsOpen, setContextsOpen] = useState(false);
 
   // Quick add: Enter saves; Shift+Enter starts a new line.
@@ -104,7 +113,19 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
   const openTasks = useMemo(() => (tasks || []).filter(isOpen), [tasks]);
   const doneTasks = useMemo(() => (tasks || []).filter((t) => !isOpen(t)), [tasks]);
   const openIds = useMemo(() => openTasks.map((t) => t.id), [openTasks]);
-  const rows = useMemo(() => (showDone ? [...openTasks, ...doneTasks] : openTasks), [openTasks, doneTasks, showDone]);
+  const counts = useMemo(() => {
+    const c = { all: (tasks || []).length };
+    for (const t of tasks || []) c[t.status] = (c[t.status] || 0) + 1;
+    return c;
+  }, [tasks]);
+  // `planning` is on the line only while a task is planning; a stale choice falls back to all.
+  const filterIds = ['all', TASK_STATUS.BACKLOG, ...(counts.planning ? [TASK_STATUS.PLANNING] : []), TASK_STATUS.PLANNED, TASK_STATUS.DONE];
+  const saved = filters[activeWorkspaceId];
+  const filter = filterIds.includes(saved) ? saved : 'all';
+  const rows = useMemo(
+    () => (filter === 'all' ? [...openTasks, ...doneTasks] : (tasks || []).filter((t) => t.status === filter)),
+    [openTasks, doneTasks, tasks, filter]
+  );
 
   const reorder = useCallback((from, to) => reorderTasks(scope, openIds, from, to), [reorderTasks, scope, openIds]);
   const { dragIndex, onDragStart, onDragOver, onDrop, endDrag, dropLineAt } = useDragReorder(reorder);
@@ -231,7 +252,7 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
   const openContexts = useCallback(() => setContextsOpen(true), []);
   const plansByRepo = usePlansByRepo();
 
-  const renderRow = (task, index, rowDrag) => {
+  const renderRow = (task, index) => {
     const plans = (task.planId && task.planPath && plansByRepo?.[planRootOf(task)]) || null;
     return (
     <TaskRow
@@ -241,8 +262,9 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
       plate={plateNumber(plans, task.planId)}
       index={index}
       open={openId === task.id}
-      cursor={cursorIndex === (rowDrag ? index : openTasks.length + index)}
-      drag={rowDrag}
+      cursor={cursorIndex === index}
+      // Reordering needs the whole open list: in `all` its rows come first, so the indices match.
+      drag={filter === 'all' && isOpen(task) ? drag : null}
       moveLabel={moveLabel}
       onToggleOpen={toggleOpen}
       formatting={formatting.has(task.id)}
@@ -319,6 +341,41 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
         </div>
       </form>
 
+      {/* The status filter: arrow keys move along it, choosing as they go. */}
+      {tasks?.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="Filter tasks by status"
+          className="flex h-[26px] shrink-0 items-center gap-1 px-2"
+          onKeyDown={(e) => {
+            const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+            if (!step) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const next = filterIds[(filterIds.indexOf(filter) + step + filterIds.length) % filterIds.length];
+            pickFilter(next);
+            e.currentTarget.querySelector(`[data-filter="${next}"]`)?.focus();
+          }}
+        >
+          {filterIds.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              data-filter={id}
+              aria-selected={filter === id}
+              tabIndex={filter === id ? 0 : -1}
+              onClick={() => pickFilter(id)}
+              className="ins-legend ins-tab flex cursor-pointer items-center gap-1.5 focus-visible:outline-[var(--ins-lamp)]"
+            >
+              {TASK_LAMP[id] && <Lamp {...TASK_LAMP[id]} label={undefined} />}
+              <span>{id}</span>
+              <span className="font-mono text-[10px] tabular-nums text-[var(--ins-faint)]">{counts[id] || 0}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {!tasks ? (
         scope ? (
           <div className="flex justify-center py-4"><Scanner size="md" label="Loading tasks" /></div>
@@ -331,23 +388,9 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
         </EmptyLine>
       ) : (
         <div className="flex flex-col">
-          {openTasks.map((task, i) => renderRow(task, i, drag))}
-          {openTasks.length === 0 && <EmptyLine>backlog clear</EmptyLine>}
-          {doneTasks.length > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowDone((v) => !v)}
-                aria-expanded={showDone}
-                className="flex items-center gap-1.5 px-3 py-2 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer edge-t-engraved"
-              >
-                {showDone ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                <span className="engraved-label normal-case! tracking-normal!">done</span>
-                <span className="font-mono tabular-nums">{doneTasks.length}</span>
-              </button>
-              {showDone && doneTasks.map((task, i) => renderRow(task, i, null))}
-            </>
-          )}
+          {filter === 'all' && openTasks.length === 0 && <EmptyLine>backlog clear</EmptyLine>}
+          {rows.map(renderRow)}
+          {rows.length === 0 && <EmptyLine>no {filter} tasks</EmptyLine>}
         </div>
       )}
 

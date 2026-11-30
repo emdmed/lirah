@@ -29,7 +29,7 @@ const Markdown = lazy(() =>
   })),
 );
 
-const LAMP = {
+export const TASK_LAMP = {
   [TASK_STATUS.BACKLOG]: { state: 'off', label: 'backlog' },
   [TASK_STATUS.PLANNING]: { state: 'on', blink: true, label: 'planning' },
   [TASK_STATUS.PLANNED]: { state: 'ok', label: 'planned' },
@@ -48,7 +48,7 @@ export const TaskRow = memo(function TaskRow({
   onEditContexts,
 }) {
   const { contexts, defaultId } = usePlanContexts();
-  const lamp = LAMP[task.status] || LAMP.backlog;
+  const lamp = TASK_LAMP[task.status] || TASK_LAMP.backlog;
   const done = task.status === TASK_STATUS.DONE;
   const draft = !task.planId && !!task.planPath && isDraftPath(task.planPath); // opens in planning mode until approved
   const planning = task.status === TASK_STATUS.PLANNING;
