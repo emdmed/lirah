@@ -21,6 +21,7 @@ import { Fig38Drift } from '../features/plans/Fig38Drift';
 import { Fig39Carried } from '../features/plans/Fig39Carried';
 import { Fig40ChangesWeek } from '../features/worklog/Fig40ChangesWeek';
 import { Fig41ChangesDay } from '../features/worklog/Fig41ChangesDay';
+import { Fig43PromptsWeek } from '../features/worklog/Fig43PromptsWeek';
 import { dayKey } from '../features/worklog/weekGrid';
 import { Fig11Merge } from '../features/git/Fig11Merge';
 import { Fig14Budget } from '../features/token-budget/Fig14Budget';
@@ -246,6 +247,13 @@ const WEEK_FEATURES = [
 ];
 // FIG 41: today's lanes, a release between two changes.
 const H = 60 * MIN;
+
+// FIG.43's week: a few prompts each working hour, more mid-afternoon, a quiet weekend.
+const WEEK_PROMPTS = Array.from({ length: 7 }, (_, d) =>
+  Array.from({ length: 24 }, (_, h) =>
+    Array.from({ length: h < 9 || h > 20 ? 0 : ((d * 7 + h * 3) % 5) + (h === 15 ? 4 : 0) }, () => ({ at: new Date(NOW - d * DAY).setHours(h, 30) })),
+  ),
+).flat(2);
 const dayChange = (id, start, end, turns) => ({ id, start: NOW - start * H, end: NOW - end * H, turns, days: { [WEEK[6]]: turns }, files: [], prompts: [] });
 const DAY_FEATURES = [
   { id: 'plans', name: 'Plans', changes: [dayChange('p1', 5.5, 3.6, 4), dayChange('p2', 1.2, 0.3, 3)] },
@@ -287,6 +295,8 @@ const FIGS = [
   { n: 39, w: 520, el: () => <Fig39Carried plan={CARRIED_PLAN} /> },
   { n: 40, w: 660, el: () => <Fig40ChangesWeek features={WEEK_FEATURES} talk={{ [WEEK[6]]: 3 }} releases={WEEK_RELEASES} range={{ from: WEEK[0], to: WEEK[6] }} /> },
   { n: 41, w: 660, el: () => <Fig41ChangesDay features={DAY_FEATURES} talk={{ [WEEK[6]]: 3 }} releases={[{ tag: 'v0.9.4', at: NOW - 2 * H }]} titles={DAY_TITLES} day={WEEK[6]} /> },
+  { n: 43, w: 318, el: () => <Fig43PromptsWeek entries={WEEK_PROMPTS} now={NOW} /> },
+  { n: '43n', w: 200, el: () => <Fig43PromptsWeek entries={WEEK_PROMPTS} now={NOW} /> },
   { n: 19, w: 360, el: () => <Fig19Detail name="Fig20Timeline.jsx" lineCount={284} levels={LEVELS} chosen="signatures" defaultLevel="skeleton" paper="var(--ins-panel)" /> },
   { n: '19k', w: 240, el: () => <Fig19Detail name="Fig20Timeline.jsx" lineCount={284} levels={LEVELS} chosen="skeleton" defaultLevel="skeleton" paper="var(--ins-panel)" /> },
 ];

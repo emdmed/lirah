@@ -18,6 +18,7 @@ import { useDialog } from '../dialogs/DialogProvider';
 import { useTabManager } from '../tabs/TabContext';
 import { useWorklog } from './worklogStore';
 import { buildSummaryPrompt, PERIODS, SUMMARY_MODELS } from './worklogSummary';
+import { Fig43PromptsWeek } from './Fig43PromptsWeek';
 import '../markdown/markdown.css';
 
 // Lazy: markdown parsing is ~100 KB and must stay out of startup JS.
@@ -215,7 +216,8 @@ function WorklogSummary({ entries, scope, cwd }) {
   const [, rerender] = useState(0);
 
   const period = PERIODS.find((p) => p.id === periodId) || PERIODS[0];
-  const since = period.since(Date.now());
+  const now = Date.now();
+  const since = period.since(now);
   const picked = entries.filter((e) => e.at >= since);
   const label = `${scope}, ${period.label}`;
   const key = `${model}|${label}|${picked.map((e) => `${e.id}:${e.files?.length ?? ''}`).join(',')}`;
@@ -254,6 +256,7 @@ function WorklogSummary({ entries, scope, cwd }) {
           </button>
         )}
       </div>
+      {period.id === 'week' && <Fig43PromptsWeek entries={picked} now={now} />}
       {picked.length === 0 ? (
         <EmptyLine hint="pick a longer period, or all repos">no prompts {{ today: 'today', week: 'in 7 days' }[period.id] || 'shown'}</EmptyLine>
       ) : running === key ? (
