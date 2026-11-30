@@ -1,4 +1,4 @@
-import { AUTOPILOT_STATUS, planProgress, planStarted } from './planModel';
+import { AUTOPILOT_STATUS, CHUNK_STATUS, planProgress, planStarted, SPLIT_STATUS } from './planModel';
 
 /** The plan's plate number: its 1-based position among the repo's plans in creation order, or null if it isn't there. */
 export function plateNumber(plans, planId) {
@@ -16,4 +16,13 @@ export function plateState(plan) {
   const { done, total } = planProgress(plan);
   if (total > 0 && done === total) return 'done';
   return planStarted(plan) ? 'building' : 'planned';
+}
+
+/** A one-line stage for a plan: the chunk in flight ("chunk 13") while one runs, else the plate's state. */
+export function plateStage(plan) {
+  if (plan.split !== SPLIT_STATUS.DONE) return plan.split === SPLIT_STATUS.RUNNING ? 'splitting' : 'split failed';
+  const state = plateState(plan);
+  const live = (state === 'auto-pilot' || state === 'building')
+    && plan.chunks.find((c) => c.status === CHUNK_STATUS.IN_PROGRESS || c.awaitingFix);
+  return live ? `chunk ${live.n}` : state;
 }

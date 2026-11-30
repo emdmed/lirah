@@ -22,9 +22,11 @@ import { EmptyLine } from '../plans/parts';
 import { buildTaskPlanPrompt, isDraftPath } from '../plans/planPrompts';
 import { openDraft } from '../planning/planningModeStore';
 import { requestPlanFocus } from '../plans/plansPaneEvents';
+import { usePlansByRepo } from '../plans/PlansContext';
+import { plateNumber } from '../plans/planPlate';
 import { planContext } from './planContexts';
 import { useTasks } from './TasksContext';
-import { GLOBAL, isOpen, planFilePath, splitTaskText, TASK_STATUS } from './taskModel';
+import { GLOBAL, isOpen, planFilePath, planRootOf, splitTaskText, TASK_STATUS } from './taskModel';
 import { subscribeQuickTask, takeQuickTask } from './tasksPaneEvents';
 import { TaskRow } from './TaskRow';
 import { useProjectScope } from './useProjectScope';
@@ -227,11 +229,16 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
 
   // Stable so the memoized TaskRows skip re-rendering while the quick-add box is typed in.
   const openContexts = useCallback(() => setContextsOpen(true), []);
+  const plansByRepo = usePlansByRepo();
 
-  const renderRow = (task, index, rowDrag) => (
+  const renderRow = (task, index, rowDrag) => {
+    const plans = (task.planId && task.planPath && plansByRepo?.[planRootOf(task)]) || null;
+    return (
     <TaskRow
       key={task.id}
       task={task}
+      plan={plans?.find((p) => p.id === task.planId)}
+      plate={plateNumber(plans, task.planId)}
       index={index}
       open={openId === task.id}
       cursor={cursorIndex === (rowDrag ? index : openTasks.length + index)}
@@ -247,7 +254,8 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
       onOpenPlan={handleOpenPlan}
       onEditContexts={openContexts}
     />
-  );
+    );
+  };
 
   return (
     <div ref={containerRef} tabIndex={-1} onKeyDown={onPaneKey} onBlur={onBlur} className="flex flex-col outline-none">

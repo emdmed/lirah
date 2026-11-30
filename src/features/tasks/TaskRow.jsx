@@ -1,5 +1,5 @@
 import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Transfer, Trash, Undo } from '@/components/icons';
+import { Check, ChevronDown, Plan, Transfer, Trash, Undo } from '@/components/icons';
 import { cn } from '../../lib/utils';
 import { Lamp } from '../../components/instrument/Lamp';
 import { PanelButton } from '../../components/instrument/PanelButton';
@@ -13,6 +13,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu';
+import { ChunkStrokes } from '../../components/instrument/ChunkStrokes';
+import { chunkStrokes } from '../plans/Fig16Chunks';
+import { planProgress, SPLIT_STATUS } from '../plans/planModel';
+import { plateStage } from '../plans/planPlate';
 import { isDraftPath } from '../plans/planPrompts';
 import { usePlanContexts } from './planContexts';
 import { splitTaskText, TASK_STATUS, taskText } from './taskModel';
@@ -35,11 +39,12 @@ const LAMP = {
 /**
  * One task. Click (or Enter on the cursor) opens it: the story in full, a
  * click away from editing. `formatting` is on while a model rewrites it; the plan button opens planning mode on a draft for it and sends it
- * to the active tab's agent with the default plan context, its arrow picks another. `drag` is
+ * to the active tab's agent with the default plan context, its arrow picks another. `plan` and `plate`
+ * (its plate number) feed the plan line under the title. `drag` is
  * useDragReorder's result, null for rows that don't reorder (done tasks).
  */
 export const TaskRow = memo(function TaskRow({
-  task, index, open, cursor, drag, formatting, moveLabel, onToggleOpen, onEdit, onPlan, onDone, onMove, onRemove, onOpenPlan,
+  task, plan, plate, index, open, cursor, drag, formatting, moveLabel, onToggleOpen, onEdit, onPlan, onDone, onMove, onRemove, onOpenPlan,
   onEditContexts,
 }) {
   const { contexts, defaultId } = usePlanContexts();
@@ -49,6 +54,8 @@ export const TaskRow = memo(function TaskRow({
   const planning = task.status === TASK_STATUS.PLANNING;
   const hasPlan = (planning || task.status === TASK_STATUS.PLANNED) && !!task.planPath;
   const scope = SCOPE.exec(task.title);
+  const { done: doneChunks, total } = plan ? planProgress(plan) : {};
+  const strokes = plan?.split === SPLIT_STATUS.DONE && total > 0 ? chunkStrokes(plan) : null;
   const dropLine = drag?.dropLineAt(index);
   const rowRef = useRef(null);
 
@@ -85,7 +92,7 @@ export const TaskRow = memo(function TaskRow({
         <span className="flex h-[18px] w-3 shrink-0 items-center">
           <Lamp state={lamp.state} blink={lamp.blink} settled={lamp.settled} label={lamp.label} />
         </span>
-        {/* Title and its hover actions share a box, so the actions never cover the plan action after it. */}
+        {/* Title and its hover actions share a box, so the actions cover only the title line, never the plan line under it. */}
         <span className="relative flex min-w-0 flex-1 items-start gap-2">
         {/* lamp · scope (58px) · title; with no scope the title takes both columns. */}
         <button
@@ -156,19 +163,41 @@ export const TaskRow = memo(function TaskRow({
           <PanelButton icon={Trash} onClick={() => onRemove(task)} title="Delete task" aria-label="Delete task" />
         </span>
         </span>
-        {hasPlan && (planning && !draft ? (
-          <span
-            title={`Waiting for ${task.planPath}${task.autoChunk ? ', then chunks' : ''}`}
-            className="shrink-0 font-[family-name:var(--font-legend)] text-[11px] leading-[18px] text-muted-foreground"
-          >
-            waiting…
-          </span>
-        ) : (
-          <button type="button" onClick={() => onOpenPlan(task)} title={task.planPath} className="tui-btn h-[18px] shrink-0">
-            {task.planId ? 'plan' : draft ? 'draft' : 'import & chunk'}
-          </button>
-        ))}
       </div>
+      {hasPlan && (
+        <div className="flex min-w-0 items-center gap-2 leading-4">
+          <span className="flex w-3 shrink-0 justify-center"><Plan size={11} className="text-[var(--ins-faint)]" /></span>
+          {planning && !draft ? (
+            <span title={task.autoChunk ? 'Waiting for the plan, then chunks' : 'Waiting for the plan'} className="text-muted-foreground">waiting…</span>
+          ) : (<>
+            {plan ? (<>
+              {plate != null && (
+                <span aria-label={`Plan ${plate}`} className="shrink-0 font-[family-name:var(--font-legend)] text-[11px] font-medium tabular-nums text-foreground">
+                  P<span className="text-[var(--ins-faint)]">/</span>{String(plate).padStart(2, '0')}
+                </span>
+              )}
+              {strokes && (
+                <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-foreground" title={strokes.label}>
+                  <ChunkStrokes {...strokes} maxWidth={72} />
+                  <span>{doneChunks}<span className="text-[var(--ins-faint)]">/{total}</span></span>
+                </span>
+              )}
+              <span className="min-w-0 flex-1 truncate text-[var(--ins-faint)]">{plateStage(plan)}</span>
+            </>) : (<>
+              <span className="shrink-0 text-muted-foreground">{draft ? 'draft' : 'not imported'}</span>
+              <span className="min-w-0 flex-1 truncate text-[var(--ins-faint)]">no chunks yet</span>
+            </>)}
+            <button
+              type="button"
+              onClick={() => onOpenPlan(task)}
+              title={task.planId ? 'plan' : draft ? 'draft' : 'import & chunk'}
+              className="tui-btn shrink-0 whitespace-nowrap"
+            >
+              open
+            </button>
+          </>)}
+        </div>
+      )}
 
       {open ? (
         <TaskEditor task={task} onEdit={onEdit} />
