@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useMemo, memo, Fragment, 
 import { basename } from '../../utils/pathUtils';
 import { formatTimer } from '../../lib/formatDuration';
 import { getSettings, setSetting, useSeededSetting } from '../settings/settingsStore';
-import { Archive, ChevronDown, ChevronRight, Collapse, Copy, Edit, Expand, Jobs, Log, Plan, Play, Stop, Trash, Undo, Upload, View, Warning } from '@/components/icons';
+import { Agent, Archive, ChevronDown, ChevronRight, Collapse, Copy, Edit, Expand, Files, Jobs, Log, Plan, Play, Stop, Tasks, Trash, Undo, Upload, View, Warning } from '@/components/icons';
 import { PanelButton } from '../../components/instrument/PanelButton';
 import { invoke } from '@tauri-apps/api/core';
 import { cn } from '../../lib/utils';
@@ -453,15 +453,15 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
         // Each section's scope reads in its tooltip; tasks and log name theirs in the pane.
         sections={
           <>
-            <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')} label="tasks" count={openTasks} />
-            <TabButton active={tab === 'plans'} onClick={() => setTab('plans')} label="plans" count={openPlans} scope={projectScope} />
+            <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')} label="tasks" icon={Tasks} count={openTasks} />
+            <TabButton active={tab === 'plans'} onClick={() => setTab('plans')} label="plans" icon={Plan} count={openPlans} scope={projectScope} />
             {showArtifacts && (
-              <TabButton active={tab === 'artifacts'} onClick={() => setTab('artifacts')} label="artifacts" count={artifacts.names?.length} scope={projectScope} />
+              <TabButton active={tab === 'artifacts'} onClick={() => setTab('artifacts')} label="artifacts" icon={Files} count={artifacts.names?.length} scope={projectScope} />
             )}
-            <TabButton active={tab === 'log'} onClick={() => setTab('log')} label="log" />
-            <TabButton active={tab === 'jobs'} onClick={() => setTab('jobs')} label="jobs" count={runningJobs} lamp={runningJobs > 0} scope="all repos" />
+            <TabButton active={tab === 'log'} onClick={() => setTab('log')} label="log" icon={Log} />
+            <TabButton active={tab === 'jobs'} onClick={() => setTab('jobs')} label="jobs" icon={Jobs} count={runningJobs} lamp={runningJobs > 0} scope="all repos" />
             {(totalActiveCount > 0 || tab === 'agents') && (
-              <TabButton active={tab === 'agents'} onClick={() => setTab('agents')} label="agents" count={totalActiveCount} scope="all tabs" />
+              <TabButton active={tab === 'agents'} onClick={() => setTab('agents')} label="agents" icon={Agent} count={totalActiveCount} scope="all tabs" />
             )}
           </>
         }

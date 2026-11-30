@@ -2615,6 +2615,8 @@ body {
   /* Narrow pane: the others drop to initials and close up, so all stay in reach. */
   .ins-pane-legend > .ins-pane-sections[data-compact] { gap: 6px; }
   .ins-pane-sections[data-compact] .ins-tab:not([aria-selected="true"]) .ins-tab-rest { display: none; }
+  .ins-tab .ins-tab-icon { display: none; }
+  .ins-pane-sections[data-compact] .ins-tab:not([aria-selected="true"]) .ins-tab-icon { display: block; }
 
   /* The title holds; a crowded right end shrinks (its min-w-0 children truncate). */
   .ins-pane-legend > :first-child { flex-shrink: 0; }

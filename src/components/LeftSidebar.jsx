@@ -11,7 +11,7 @@ import { PaneLegend, stepSection } from "./instrument/PaneLegend";
 import { useRowCursor } from "../hooks/useRowCursor";
 import { useSetting } from "../features/settings/settingsStore";
 import { TabButton } from "./instrument/TabButton";
-import { ChevronLeft, ChevronRight, CollapseAll, Files, Terminal } from "@/components/icons";
+import { ChevronLeft, ChevronRight, CollapseAll, Features, Files, Folder, Terminal } from "@/components/icons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { PanelButton } from "./instrument/PanelButton";
 import { Keycap } from "./instrument/Keycap";
@@ -45,9 +45,9 @@ function SectionsLegend({ section, onSection, note, onFold }) {
       sectionsLabel="Files pane sections"
       sections={
         <>
-          <TabButton active={section === 'tabs'} onClick={() => onSection('tabs')} label="tabs" count={waiting} countTone="text-[var(--ins-warn)]" controls="files-section" hint="The workspace's tabs (:tabs)" />
-          <TabButton active={section === 'files'} onClick={() => onSection('files')} label="files" controls="files-section" hint="The project's files" />
-          <TabButton active={section === 'features'} onClick={() => onSection('features')} label="features" controls="files-section" hint="The project's feature map" />
+          <TabButton active={section === 'tabs'} onClick={() => onSection('tabs')} label="tabs" icon={Terminal} count={waiting} countTone="text-[var(--ins-warn)]" controls="files-section" hint="The workspace's tabs (:tabs)" />
+          <TabButton active={section === 'files'} onClick={() => onSection('files')} label="files" icon={Folder} controls="files-section" hint="The project's files" />
+          <TabButton active={section === 'features'} onClick={() => onSection('features')} label="features" icon={Features} controls="files-section" hint="The project's feature map" />
         </>
       }
       note={note}
