@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { ChevronDown, ChevronLeft, Done, Failed, Play, Refresh, Terminal } from '@/components/icons';
 import { Lamp } from '../../components/instrument/Lamp';
 import { SpanRuler, SpanScale } from '../../components/instrument/Span';
@@ -25,6 +25,9 @@ import { Fig22FilesByChunk } from './Fig22FilesByChunk';
 import { Fig38Drift } from './Fig38Drift';
 import { Fig39Carried } from './Fig39Carried';
 import { hasBuildsOn } from './decisionLinks';
+import { lazyNamed } from '../../lib/lazyNamed';
+
+const DecisionsDialog = lazyNamed(() => import('./DecisionsDialog'), 'DecisionsDialog');
 import { useArrived } from '../../hooks/useArrived';
 import { usePlanCommitFiles } from './usePlanCommitFiles';
 import { useUncommitted } from './useUncommitted';
@@ -104,6 +107,7 @@ export function PlanDetail({ plan }) {
   const { tabs, switchTab } = useTabManager();
   const toast = useToast();
   const dialogs = useDialogStore();
+  const [decisionsOpen, setDecisionsOpen] = useState(false);
   const reviewingAll = useBusy(BUSY.REVIEW_ALL);
   const settingUpGit = useBusy(BUSY.GIT_SETUP);
   const starting = useStarting(plan.id);
@@ -325,8 +329,21 @@ export function PlanDetail({ plan }) {
       </div>
 
       {hasBuildsOn(plan) && (
-        <Section title="decisions" className="pb-1">
+        <Section
+          title="decisions"
+          className="pb-1"
+          aside={(
+            <button type="button" onClick={() => setDecisionsOpen(true)} title="Read every decision in full" className="ins-link font-[family-name:var(--font-legend)] text-[11px] text-muted-foreground hover:text-foreground">
+              open
+            </button>
+          )}
+        >
           <Fig39Carried plan={plan} />
+          {decisionsOpen && (
+            <Suspense fallback={null}>
+              <DecisionsDialog open onOpenChange={setDecisionsOpen} plan={plan} />
+            </Suspense>
+          )}
         </Section>
       )}
     </>
