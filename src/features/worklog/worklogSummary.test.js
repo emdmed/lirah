@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSummaryPrompt, PERIODS } from './worklogSummary.js';
+import { buildSummaryPrompt, daySums, PERIODS } from './worklogSummary.js';
 
 const entry = (over) => ({ id: 'a', at: new Date(2026, 10, 10, 9, 5).getTime(), prompt: 'fix\n  the login', repo: '/home/u/app', branch: 'main', files: ['src/login.js'], ...over });
 
@@ -31,5 +31,29 @@ describe('worklog summary prompt', () => {
     const now = new Date(2026, 10, 10, 15, 0).getTime();
     expect(PERIODS.find((x) => x.id === 'today').since(now)).toBe(new Date(2026, 10, 10).getTime());
     expect(PERIODS.find((x) => x.id === 'week').since(now)).toBe(new Date(2026, 10, 4).getTime());
+  });
+});
+
+describe('worklog day sums', () => {
+  const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
+  const turn = (start, mins) => ({ at: start, ...(mins != null && { endedAt: start + mins * 60000 }) });
+
+  it('counts prompts, the busiest hour and the working time per day', () => {
+    const sums = daySums([turn(at(10, 9), 5), turn(at(10, 14, 10), 10), turn(at(10, 14, 40), 2), turn(at(10, 16))]);
+    expect(sums).toEqual({ '2026-11-10': { prompts: 4, busiestHour: 14, workingMs: 17 * 60000 } });
+  });
+
+  it('puts prompts on either side of midnight on their own local day, a crossing turn on its start day', () => {
+    const sums = daySums([turn(at(10, 23, 50), 30), turn(at(11, 0, 5), 1)]);
+    expect(sums['2026-11-10']).toEqual({ prompts: 1, busiestHour: 23, workingMs: 30 * 60000 });
+    expect(sums['2026-11-11']).toEqual({ prompts: 1, busiestHour: 0, workingMs: 60000 });
+  });
+
+  it('takes the earliest hour on a tie, and gives days without prompts no key', () => {
+    const sums = daySums([turn(at(10, 15)), turn(at(10, 8)), turn(at(12, 8))]);
+    expect(sums['2026-11-10'].busiestHour).toBe(8);
+    expect(sums['2026-11-10'].workingMs).toBe(0);
+    expect(sums['2026-11-11']).toBeUndefined();
+    expect(daySums([])).toEqual({});
   });
 });

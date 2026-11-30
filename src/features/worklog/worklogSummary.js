@@ -1,4 +1,5 @@
 import { basename } from '../../utils/pathUtils';
+import { dayKey } from './weekGrid';
 
 // The work log pane's summary mode: a model reads the log and writes what was
 // done, by repo, as short markdown. Run by the summarize_worklog command.
@@ -59,4 +60,25 @@ Scope: ${scope}${skipped > 0 ? ` (the ${skipped} oldest prompts are left out)` :
 
 ${recent.map(line).join('\n')}
 `;
+}
+
+/**
+ * Per local day ('YYYY-MM-DD' of the prompt's start): { prompts, busiestHour, workingMs }.
+ * busiestHour is the hour (0-23) with most prompts, the earliest on a tie;
+ * workingMs sums the turn durations, a running turn adds nothing. A turn that
+ * crosses midnight counts whole on the day it started. Days without prompts have no key.
+ */
+export function daySums(entries) {
+  const days = {};
+  const hours = {};
+  for (const e of entries) {
+    const key = dayKey(e.at);
+    const day = (days[key] ??= { prompts: 0, busiestHour: 0, workingMs: 0 });
+    const perHour = (hours[key] ??= Array(24).fill(0));
+    day.prompts += 1;
+    perHour[new Date(e.at).getHours()] += 1;
+    if (e.endedAt != null) day.workingMs += Math.max(0, e.endedAt - e.at);
+    day.busiestHour = perHour.indexOf(Math.max(...perHour));
+  }
+  return days;
 }
