@@ -32,6 +32,7 @@ import { Span, SpanRuler, SpanScale } from '../components/instrument/Span';
 import { Meter } from '../components/instrument/Meter';
 import { Fig23Sources } from '../features/token-budget/Fig23Sources';
 import { Fig24PromptCost } from '../features/token-budget/Fig24PromptCost';
+import { Fig42Rings } from '../features/token-budget/Fig42Rings';
 import { Fig29Spend } from '../features/token-budget/Fig29Spend';
 import { Fig32FilesByIntent } from '../components/textarea-panel/Fig32FilesByIntent';
 
@@ -521,6 +522,24 @@ const BREAKDOWN_SMALL = {
   groups: [{ group: 'unlogged', tokens: 9_800 }, { group: 'prompts', tokens: 1_900 }, { group: 'replies', tokens: 700 }],
   items: [{ group: 'prompts', kind: 'Prompt', label: '', tokens: 1_200 }],
 };
+// 124k of 200k, 12k of it from the last turn; tool results outgrow their ring (● = 2k).
+const BREAKDOWN_RINGS = {
+  total_tokens: 124_000,
+  groups: [
+    { group: 'results', tokens: 62_000 }, { group: 'thinking', tokens: 21_000 }, { group: 'unlogged', tokens: 17_600 },
+    { group: 'calls', tokens: 12_400 }, { group: 'reminders', tokens: 6_300 }, { group: 'replies', tokens: 3_600 },
+    { group: 'prompts', tokens: 700 }, { group: 'images', tokens: 400 },
+  ],
+  items: [],
+};
+const BREAKDOWN_RINGS_PREV = {
+  total_tokens: 112_000,
+  groups: [
+    { group: 'results', tokens: 54_000 }, { group: 'thinking', tokens: 18_500 }, { group: 'unlogged', tokens: 17_600 },
+    { group: 'calls', tokens: 11_400 }, { group: 'reminders', tokens: 6_300 }, { group: 'replies', tokens: 3_100 },
+    { group: 'prompts', tokens: 700 }, { group: 'images', tokens: 400 },
+  ],
+};
 const PROMPT_PARTS = [
   { id: 'typed', name: 'your prompt', tokens: 180 },
   { id: 'files', name: 'files', detail: '4', tokens: 1_920 },
@@ -583,6 +602,9 @@ const FIGS_A = [
   { n: 24, w: 380, paper: 'var(--ins-raised)', el: () => <Fig24PromptCost parts={PROMPT_PARTS} total={2_740} cost={0.04} budget={{ limit: 150_000, used: 88_400 }} fallback={fb('~2,740 tok')} /> },
   { n: '24m', w: 380, paper: 'var(--ins-raised)', el: () => <Fig24PromptCost parts={PROMPT_MANY} total={6_820} cost={0.1} budget={{ limit: 150_000, used: 146_000 }} fallback={fb('~6,820 tok')} /> },
   { n: '24n', w: 380, paper: 'var(--ins-raised)', el: () => <Fig24PromptCost parts={PROMPT_PARTS.slice(0, 1).concat(PROMPT_PARTS.slice(3))} total={680} cost={0.01} budget={null} fallback={fb('~680 tok')} /> },
+  { n: 42, w: 364, paper: 'var(--ins-raised)', el: () => <Fig42Rings window={200_000} breakdown={BREAKDOWN_RINGS} prev={BREAKDOWN_RINGS_PREV} /> },
+  { n: '42s', w: 364, paper: 'var(--ins-raised)', el: () => <Fig42Rings window={200_000} breakdown={BREAKDOWN_SMALL} /> },
+  { n: '42n', w: 364, paper: 'var(--ins-raised)', el: () => <Fig42Rings window={200_000} used={124_000} /> },
   { n: 29, w: 560, el: () => <Fig29Spend models={SPEND} scope="nevo-terminal" fallback={fb('$55.10 by model')} /> },
   { n: '29m', w: 560, el: () => <Fig29Spend models={SPEND_MANY} scope="nevo-terminal" fallback={fb('$55.70 by model')} /> },
   { n: 32, w: 420, el: () => <Fig32FilesByIntent {...FILES_12} fallback={fb('12 files: 8 EDIT · 3 READ · 1 COPY')} /> },

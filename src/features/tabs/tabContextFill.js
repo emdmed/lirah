@@ -6,7 +6,7 @@ import { getContextFill } from '../../config/models';
 // keeps the fill it had when it was last active. Plain module state, like
 // terminalActivity: the tab writes it and the pane reads it on its own tick.
 
-const fills = new Map(); // tabId -> { used, max, ratio }
+const fills = new Map(); // tabId -> { used, max, ratio, sessionFile }
 
 export function setTabContextFill(tabId, fill) {
   if (fill == null) fills.delete(tabId);
@@ -17,7 +17,8 @@ export function getTabContextFill(tabId) {
   return fills.get(tabId)?.ratio ?? null;
 }
 
-// The whole reading (tokens used, window, ratio), for the tab's papers card.
+// The whole reading (tokens used, window, ratio, session file), for the tab's
+// papers card and the moon's rings.
 export function getTabContextUsage(tabId) {
   return fills.get(tabId) ?? null;
 }
@@ -32,7 +33,8 @@ const NEW_MOON = { used: 0, max: 0, ratio: 0 };
 export function useTabContextFill(tabId, isActive, tokenUsage, terminalSessionId) {
   useEffect(() => {
     if (!tabId || !isActive) return;
-    setTabContextFill(tabId, getContextFill(tokenUsage) ?? (terminalSessionId ? NEW_MOON : null));
+    const fill = getContextFill(tokenUsage);
+    setTabContextFill(tabId, fill ? { ...fill, sessionFile: tokenUsage.session_file } : terminalSessionId ? NEW_MOON : null);
   }, [tabId, isActive, tokenUsage, terminalSessionId]);
   useEffect(() => () => setTabContextFill(tabId, null), [tabId]);
 }

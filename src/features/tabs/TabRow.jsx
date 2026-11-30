@@ -19,7 +19,10 @@ import { TurnSignal } from '../../components/instrument/TurnSignal';
 import { getTurns } from './agentHookState';
 import { getTabSession } from './terminalActivity';
 import { TabPapers } from './TabPapers';
-import { Tooltip, TooltipTrigger } from '../../components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip';
+import { Fig42Rings } from '../token-budget/Fig42Rings';
+import { previousBreakdown } from '../token-budget/contextRings';
+import { useContextBreakdown } from '../token-budget/useContextBreakdown';
 import { isSettledPlan, TabPlanTier } from '../plans/TabPlanTier';
 
 // Line counts past four digits read as a size, not a number: +146812 → +147k.
@@ -60,8 +63,18 @@ const DIFF_LEFT = 32;
 // show under the pointer, on the cursor row and on the current tab.
 const REVEAL = 'invisible group-hover:visible group-focus-within:visible';
 
+// The moon's tooltip: FIG.42. Mounted only while open, so the session is read only then.
+function MoonRings({ context }) {
+  const { breakdown } = useContextBreakdown(context.sessionFile, context.used);
+  return (
+    <TooltipContent side="right" sideOffset={8} className="w-max max-w-[364px] px-3 py-2.5 text-left text-wrap">
+      <Fig42Rings breakdown={breakdown} prev={previousBreakdown(context.sessionFile, breakdown)} window={context.max} used={context.used} />
+    </TooltipContent>
+  );
+}
+
 /** The row's right-hand readout: uncommitted lines, the context moon, the lamp. */
-function Readout({ info, contextFill, autoCommit, lamp, label, onDiff, quiet }) {
+function Readout({ info, contextFill, context, moonOpen, onMoonOpen, autoCommit, lamp, label, onDiff, quiet }) {
   let diff = null;
   if (autoCommit && autoCommit !== 'done') {
     diff = <AutoCommitMark stage={autoCommit} />;
@@ -87,7 +100,12 @@ function Readout({ info, contextFill, autoCommit, lamp, label, onDiff, quiet }) 
           zero tick sits at one x; the slot fits up to −99 / +999 before it grows. */}
       <span className="inline-flex min-w-[84px] items-center justify-start @max-[300px]:hidden">{diff}</span>
       <span className={cn('inline-flex w-3 justify-center @max-[220px]:hidden', quiet && REVEAL)}>
-        {contextFill != null && <ContextMoon ratio={contextFill} />}
+        {contextFill != null && (
+          <Tooltip open={moonOpen} onOpenChange={onMoonOpen}>
+            <TooltipTrigger asChild><span className="inline-flex"><ContextMoon ratio={contextFill} /></span></TooltipTrigger>
+            {moonOpen && context && <MoonRings context={context} />}
+          </Tooltip>
+        )}
       </span>
       {/* 15px slot: the lamp's reticle reaches 4px past its 7px box. */}
       <span className="inline-flex w-[15px] justify-center">
@@ -176,9 +194,10 @@ export const TabRow = memo(function TabRow({
     }[hit.label]);
   };
 
-  // The papers card stays shut while the row is being renamed, dragged or has a menu open.
+  // The papers card stays shut while the row is being renamed, dragged, has a menu open or shows the moon's rings.
   const [papersOpen, setPapersOpen] = useState(false);
-  const papersBlocked = renaming || roleMenuOpen || worktreeMenuOpen || drag.dragIndex != null;
+  const [moonOpen, setMoonOpen] = useState(false);
+  const papersBlocked = renaming || roleMenuOpen || worktreeMenuOpen || moonOpen || drag.dragIndex != null;
 
   // What a screen reader hears for the row: its children are presentational.
   const ariaLabel = [
@@ -335,6 +354,9 @@ export const TabRow = memo(function TabRow({
           <Readout
             info={info}
             contextFill={contextFill}
+            context={context}
+            moonOpen={moonOpen}
+            onMoonOpen={setMoonOpen}
             autoCommit={autoCommit}
             lamp={activityLamp(activity.kind, queued)}
             label={activity.label}
