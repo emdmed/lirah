@@ -8,7 +8,7 @@ import { useTabsSummary } from './useTabsSummary';
 import { getTabSession } from './terminalActivity';
 import { getTabContextFill, getTabContextUsage } from './tabContextFill';
 import { getTabAutoCommit } from './tabAutoCommit';
-import { getLastTurn } from './agentHookState';
+import { getLastTurn, getTurns } from './agentHookState';
 import { useAttentionQueue } from './useAgentAttention';
 import { AUTOPILOT_STATUS, haltWord, planMergeTarget } from '../plans/planModel';
 import { autopilotLamp } from '../plans/parts';
@@ -300,6 +300,11 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
         const active = tab.id === activeTabId;
         const turn = cli[tab.id] ? getLastTurn(getTabSession(tab.id)) : null;
         const summary = turnSummary(turn, now);
+        // The turn signal as a primitive, so the memoized row redraws only when a
+        // mark changes; a running turn's dash grows in 15s steps.
+        const turnsKey = cli[tab.id]
+          ? getTurns(getTabSession(tab.id)).map((t) => `${t.n}:${Math.floor(((t.endedAt ?? now) - t.startedAt) / 15000)}:${t.edited.size}`).join(' ')
+          : '';
         const tabPlans = plans.byTab[tab.id];
         const activity = rowActivity(own, workLabel, tabPlans);
         if (activity.kind === 'failed') faulted.push({ id: tab.id, name: tabName(tab) });
@@ -337,6 +342,7 @@ export const TabsSummaryPane = memo(function TabsSummaryPane({ onNewTab, rowHint
             queuePos={queuePos}
             flag={flag}
             turn={turn}
+            turnsKey={turnsKey}
             summaryText={summary?.text}
             summaryRunning={!!summary?.running}
             trailOpen={trailOpen}

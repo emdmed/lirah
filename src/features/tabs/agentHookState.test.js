@@ -78,6 +78,7 @@ describe('turn history', () => {
     }
     const turns = getTurns('t1');
     expect(turns.map((t) => t.n)).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(turns[1].before).toBe(turns[0].before + turns[0].endedAt - turns[0].startedAt);
     turns.pop();
     expect(getTurns('t1')).toHaveLength(8);
     expect(getTurns('nobody')).toEqual([]);

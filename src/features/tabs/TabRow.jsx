@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Agent, Branch, ChevronDown, ChevronRight, Link, Plan } from '@/components/icons';
 import { cn } from '../../lib/utils';
 import { plural } from '../../lib/plural';
@@ -15,6 +15,9 @@ import { RoleChip } from './RoleMenu';
 import { RowMenu } from './RowMenu';
 import { WorktreeMenu } from './WorktreeMenu';
 import { TurnTrail } from './TurnTrail';
+import { TurnSignal } from '../../components/instrument/TurnSignal';
+import { getTurns } from './agentHookState';
+import { getTabSession } from './terminalActivity';
 import { TabPapers } from './TabPapers';
 import { Tooltip, TooltipTrigger } from '../../components/ui/tooltip';
 import { isSettledPlan, TabPlanTier } from '../plans/TabPlanTier';
@@ -120,11 +123,12 @@ export const ROW_KEYS = [
  * useDragReorder's result; `actions` the pane's handlers.
  * Memoized: the pane re-renders on its 1s clock, so activity and the turn
  * summary come in as primitives and a row only redraws when what it shows
- * (a running "since" or duration included) changes.
+ * (a running "since" or duration included) changes. `turnsKey` stands in for
+ * the session's turns the same way: the row reads them when it changes.
  */
 export const TabRow = memo(function TabRow({
   tab, index, name, info, contextFill, context, autoCommit, activityKind, activityLabel, activitySince, activityQuestion, workLabel, active, linked, closable, queuePos, flag,
-  turn, summaryText, summaryRunning, trailOpen, renaming, roleMenuOpen, worktreeMenuOpen, plans, pendingPlans, compact, drag, actions,
+  turn, turnsKey, summaryText, summaryRunning, trailOpen, renaming, roleMenuOpen, worktreeMenuOpen, plans, pendingPlans, compact, drag, actions,
 }) {
   const activity = { kind: activityKind, label: activityLabel, since: activitySince };
   const summary = summaryText ? { text: summaryText, running: summaryRunning } : null;
@@ -144,6 +148,8 @@ export const TabRow = memo(function TabRow({
   const onRoleMenu = (open) => actions.setRoleMenu(open ? tab.id : null);
   const onWorktreeMenu = (open) => actions.setWorktreeMenu(open ? tab.id : null);
   const edited = turn?.edited?.size ? [...turn.edited] : null;
+  // Read again only when the key says a mark changed.
+  const turns = useMemo(() => (turnsKey ? getTurns(getTabSession(tab.id)) : []), [tab.id, turnsKey]);
 
   const onKeyDown = (e) => {
     if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -376,28 +382,38 @@ export const TabRow = memo(function TabRow({
 
           {/* Tier 3: one status line, always there so the row keeps its height.
               Click the turn for the files it edited. */}
-          {permission ? (
-            <div className="flex h-4 min-w-0 items-baseline gap-1 pl-6 text-[11px] leading-4 text-muted-foreground">
-              <span className="ins-name min-w-0 truncate text-xs text-foreground">{activityQuestion ?? activity.label}</span>
-              {activity.since && <span className="shrink-0 tabular-nums text-[var(--ins-lamp)]">· {activity.since}</span>}
+          <div className="flex min-w-0 items-start">
+            {/* The session's turns, newest kept when the slot clips; -mr-4 leaves 8px before the status line's own indent. */}
+            {turns.length > 0 && (
+              <span className="ml-6 -mr-4 flex h-4 max-w-[96px] shrink-0 items-center justify-end overflow-hidden @max-[260px]:hidden">
+                <TurnSignal turns={turns} />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              {permission ? (
+                <div className="flex h-4 min-w-0 items-baseline gap-1 pl-6 text-[11px] leading-4 text-muted-foreground">
+                  <span className="ins-name min-w-0 truncate text-xs text-foreground">{activityQuestion ?? activity.label}</span>
+                  {activity.since && <span className="shrink-0 tabular-nums text-[var(--ins-lamp)]">· {activity.since}</span>}
+                </div>
+              ) : showTrail ? (
+                <TurnTrail
+                  turn={turn}
+                  summary={summary}
+                  root={root}
+                  open={trailOpen}
+                  onToggle={() => actions.toggleTrail(tab.id)}
+                  onAttach={actions.attachEdits}
+                />
+              ) : workLabel ? (
+                <div className="flex h-4 min-w-0 items-center gap-1 pl-6 text-[11px] leading-4 text-[var(--ins-lamp)]">
+                  <Agent size={12} className="shrink-0" />
+                  <span className="min-w-0 truncate">{workLabel}</span>
+                </div>
+              ) : (
+                <div className="h-4 pl-6 text-[11px] leading-4 text-muted-foreground">waiting for a first prompt</div>
+              )}
             </div>
-          ) : showTrail ? (
-            <TurnTrail
-              turn={turn}
-              summary={summary}
-              root={root}
-              open={trailOpen}
-              onToggle={() => actions.toggleTrail(tab.id)}
-              onAttach={actions.attachEdits}
-            />
-          ) : workLabel ? (
-            <div className="flex h-4 min-w-0 items-center gap-1 pl-6 text-[11px] leading-4 text-[var(--ins-lamp)]">
-              <Agent size={12} className="shrink-0" />
-              <span className="min-w-0 truncate">{workLabel}</span>
-            </div>
-          ) : (
-            <div className="h-4 pl-6 text-[11px] leading-4 text-muted-foreground">waiting for a first prompt</div>
-          )}
+          </div>
 
           {/* Tier 4: the plan its agent is working through, or the last one it finished. */}
           {cardPlans.map((plan) => (
@@ -426,6 +442,7 @@ export const TabRow = memo(function TabRow({
         activity={activity}
         info={info}
         context={context}
+        turns={turns}
         plan={cardPlans[0]}
         flag={flag}
         lastTurn={summary && (compact || !showTrail) ? summary.text : null}

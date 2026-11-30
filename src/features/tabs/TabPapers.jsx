@@ -1,8 +1,10 @@
 import { Fragment } from 'react';
 import { TooltipContent } from '@/components/ui/tooltip';
 import { Keycap } from '@/components/instrument/Keycap';
+import { TurnSignal } from '@/components/instrument/TurnSignal';
 import { fmtTokens } from '@/features/file-analysis/Fig19Detail';
 import { plural } from '../../lib/plural';
+import { formatDuration } from '../../lib/formatDuration';
 import { chunkRuler } from '../plans/Fig16Chunks';
 import { repoRoleLabel } from './repoRoles';
 import { OWN_BUSY } from './tabActivity';
@@ -14,8 +16,9 @@ const HINTS = [['F2', 'rename'], ['d', 'diff'], ['→', 'unfold']];
  * A tab's papers: the card a row shows under the pointer. Name and number,
  * path, then a sheet of what the row knows; rows with nothing to say are left out.
  */
-export function TabPapers({ tab, index, name, activity, info, context, plan, flag, lastTurn, workLabel, closable }) {
+export function TabPapers({ tab, index, name, activity, info, context, turns, plan, flag, lastTurn, workLabel, closable }) {
   const chunks = plan?.chunks?.length ? chunkRuler(plan) : null;
+  const latest = turns?.at(-1);
   const rows = [
     ['doing', activity.label && (
       <span className={OWN_BUSY.has(activity.kind) ? 'text-[var(--ins-lamp)]' : undefined}>
@@ -60,8 +63,16 @@ export function TabPapers({ tab, index, name, activity, info, context, plan, fla
           </Fragment>
         ))}
       </div>
-      {/* The turn signal and its `N turns · total time` go above the hints, on this hairline. */}
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-[var(--ins-edge)] pt-2 text-[11px] text-muted-foreground">
+        {/* The session's turns since the app started, and the time they took. */}
+        {latest && (
+          <span className="flex basis-full items-center justify-between gap-4 pb-1">
+            <span className="flex min-w-0 justify-end overflow-hidden"><TurnSignal turns={turns} /></span>
+            <span className="shrink-0 whitespace-nowrap tabular-nums">
+              {plural(latest.n, 'turn')} · {formatDuration(latest.before + (latest.endedAt ?? Date.now()) - latest.startedAt)}
+            </span>
+          </span>
+        )}
         {HINTS.map(([key, label]) => (
           <span key={key} className="inline-flex items-center gap-1 whitespace-nowrap"><Keycap size="sm">{key}</Keycap>{label}</span>
         ))}

@@ -98,8 +98,9 @@ function forgetFiles(sessionId) {
 
 // The last few turns per session, from prompt to Stop: what the tools actually
 // did (PostToolUse, so an edit denied at the permission prompt isn't counted).
-// `n` counts the session's turns from 1, so it still reads right once old ones drop.
-const turns = new Map(); // sessionId -> [{ n, startedAt, endedAt, edited, read, commands }]
+// `n` counts the session's turns from 1 and `before` is the time its earlier
+// turns took, so both still read right once old ones drop.
+const turns = new Map(); // sessionId -> [{ n, before, startedAt, endedAt, edited, read, commands }]
 const MAX_TURNS = 8;
 
 // The last state each session had when you looked at it, so the queue only
@@ -138,7 +139,9 @@ function recordTouches(sessionId, payload) {
 
 function startTurn(sessionId, at) {
   const list = turns.get(sessionId) || [];
-  const turn = { n: (list.at(-1)?.n ?? 0) + 1, startedAt: at, endedAt: null, edited: new Set(), read: new Set(), commands: 0 };
+  const prev = list.at(-1);
+  const before = prev ? prev.before + (prev.endedAt ?? at) - prev.startedAt : 0;
+  const turn = { n: (prev?.n ?? 0) + 1, before, startedAt: at, endedAt: null, edited: new Set(), read: new Set(), commands: 0 };
   list.push(turn);
   while (list.length > MAX_TURNS) list.shift();
   turns.set(sessionId, list);
