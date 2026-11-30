@@ -4,11 +4,14 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-11-30
+
 ### Added
 
 - **Turn signal** - A tab row draws the session's last turns as a dash-dot line: a dash for a turn that edited files (longer for a longer turn), a dot for a talk turn, gold for the turn still running.
 - **Tab papers** - Hovering a tab row shows a card with the tab's name, number and path, then what it is doing, branch and diff, context, plan, last turn and note, and the session's turns with their total time.
 - **Context rings (FIG.42)** - Hovering a tab's context moon draws what fills the context: one ring per source, a dot per 1k tokens, gold for what the last turn added, with used / window and what is left.
+- **Decisions dialog** - The plan's decisions section has an `open` link to a fullscreen dialog: every decision in full, by the chunk that made it, with the later chunks that built on it, beside FIG.39.
 - **Week of prompts (FIG.43)** - The log summary's `7 days` period shows a day by hour grid of prompts, the current hour in gold, with the week's prompts, busiest day and peak hour.
 
 ### Changed
