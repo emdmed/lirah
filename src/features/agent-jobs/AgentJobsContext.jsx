@@ -40,6 +40,16 @@ export function nextStepIndex(job, success) {
   return i + 1;
 }
 
+/**
+ * A job's per-step times with the open step closed at `at`; `open` also starts
+ * the next step. Jobs from before step times keep none.
+ */
+export function stepTimes(job, at, open = false) {
+  if (!job.stepTimes) return undefined;
+  const times = job.stepTimes.map((t) => (t.endedAt ? t : { ...t, endedAt: at }));
+  return open ? [...times, { startedAt: at }] : times;
+}
+
 // Re-runs of the same job share one card: same recipe, or same label, repo and steps.
 export const runKey = (j) => j.recipeId || JSON.stringify([j.label, j.repoPath || j.cwd, jobSteps(j)]);
 
@@ -200,10 +210,12 @@ export function AgentJobsProvider({ children }) {
         const recovered = saved.map((entry) => {
           const job = { ...entry, output: entry.output || [] };
           if (job.status !== 'running' || liveSet.has(job.id)) return job;
+          const endedAt = job.endedAt || Date.now();
           return {
             ...job,
             status: 'interrupted',
-            endedAt: job.endedAt || Date.now(),
+            endedAt,
+            stepTimes: stepTimes(job, endedAt),
             error: 'Interrupted — the app was closed while it ran.',
           };
         });
@@ -261,6 +273,7 @@ export function AgentJobsProvider({ children }) {
     if (index > 0) {
       patchJob(job.id, (j) => ({
         stepIndex: index,
+        stepTimes: stepTimes(j, Date.now(), true),
         cli,
         idleSecs: 0,
         output: [...j.output, { stream: 'stdout', chunk: `── step ${index + 1}/${steps.length} · ${cli} ──` }]
@@ -270,7 +283,8 @@ export function AgentJobsProvider({ children }) {
     try {
       await invoke('run_agent_job', { jobId: job.id, cli, prompt, cwd: job.cwd, logPath: job.logPath, streamJson: false });
     } catch (e) {
-      patchJob(job.id, { status: 'failed', error: String(e), endedAt: Date.now() });
+      const endedAt = Date.now();
+      patchJob(job.id, (j) => ({ status: 'failed', error: String(e), endedAt, stepTimes: stepTimes(j, endedAt) }));
     }
   }, [patchJob]);
 
@@ -297,16 +311,17 @@ export function AgentJobsProvider({ children }) {
       const fresh = jobsRef.current.find((j) => j.id === job.id) || job;
       const reportPath = await writeJobReport(fresh, { success, exitCode, endedAt });
       if (!stillRunning()) return;
-      patchJob(job.id, {
+      patchJob(job.id, (j) => ({
         status: success ? 'done' : 'failed',
         exitCode,
         endedAt,
+        stepTimes: stepTimes(j, endedAt),
         reportPath,
         idleSecs: 0,
         ...(timedOut && {
           error: 'Stopped after 15 min with no output or CPU work. The agent was probably waiting on an approval it can\'t get in a headless run.',
         }),
-      });
+      }));
       const n = jobSteps(job).length;
       notify(
         success ? 'Agent job finished' : 'Agent job failed',
@@ -367,6 +382,7 @@ export function AgentJobsProvider({ children }) {
     const list = (steps || []).filter((s) => s?.cli && s.prompt?.trim());
     if (!list.length) throw new Error('a job needs at least one step with a prompt');
     const id = makeId();
+    const startedAt = Date.now();
     const home = await invoke('get_home_dir').catch(() => null);
     // Full output is mirrored here so it survives the in-memory cap and reloads.
     const logPath = home ? `${jobsDir(home, workspaceId)}/${id}.log` : null;
@@ -389,7 +405,8 @@ export function AgentJobsProvider({ children }) {
       exitCode: null,
       error: null,
       logPath,
-      startedAt: Date.now(),
+      startedAt,
+      stepTimes: [{ startedAt }],
       endedAt: null,
     };
     setJobs((prev) => [job, ...prev]);
@@ -398,7 +415,8 @@ export function AgentJobsProvider({ children }) {
   }, [runStep]);
 
   const cancelJob = useCallback(async (id) => {
-    patchJob(id, { status: 'cancelled', endedAt: Date.now() });
+    const endedAt = Date.now();
+    patchJob(id, (j) => ({ status: 'cancelled', endedAt, stepTimes: stepTimes(j, endedAt) }));
     try {
       await invoke('cancel_agent_job', { jobId: id });
     } catch {
