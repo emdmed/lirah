@@ -9,6 +9,9 @@ import { artifactName, artifactsRel } from '../../lib/lirahPaths';
 export const listArtifacts = (repo) => invoke('store_list', { rel: artifactsRel(repo) })
   .then((names) => names.filter((n) => n.endsWith('.html')));
 
+/** An artifact's `{mtime, size}` (ms since the epoch, bytes), or null if it is gone. */
+export const artifactStat = (repo, name) => invoke('store_stat', { rel: `${artifactsRel(repo)}/${name}` });
+
 /** An artifact's absolute path, e.g. to attach it as context. */
 export const artifactPath = async (repo, name) => `${await invoke('get_home_dir')}/.lirah/${artifactsRel(repo)}/${name}`;
 

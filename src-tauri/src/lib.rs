@@ -233,6 +233,7 @@ pub fn run(initial_path: Option<String>) {
             store::store_list,
             store::store_append,
             store::store_read_text,
+            store::store_stat,
         ]))
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

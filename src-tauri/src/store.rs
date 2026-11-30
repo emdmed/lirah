@@ -149,6 +149,24 @@ pub fn read_text_at(base: &Path, rel: &str) -> Result<Option<String>, StoreError
     }
 }
 
+/// A file's modification time (ms since the epoch) and size in bytes.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct StoreStat {
+    pub mtime: u64,
+    pub size: u64,
+}
+
+/// A file's mtime and size, or None if it does not exist.
+pub fn stat_at(base: &Path, rel: &str) -> Result<Option<StoreStat>, StoreError> {
+    let meta = match fs::metadata(resolve(base, rel)?) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(io(format!("{rel}: {e}"))),
+    };
+    let mtime = meta.modified().map_err(io)?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    Ok(Some(StoreStat { mtime, size: meta.len() }))
+}
+
 /// Delete a file or a whole folder. Missing is not an error.
 pub fn delete_at(base: &Path, rel: &str) -> Result<(), StoreError> {
     let path = resolve(base, rel)?;
@@ -218,6 +236,11 @@ pub async fn store_append(rel: String, line: String) -> Result<(), StoreError> {
 #[tauri::command]
 pub async fn store_read_text(rel: String) -> Result<Option<String>, StoreError> {
     run("store_read_text", move |b| read_text_at(&b, &rel)).await
+}
+
+#[tauri::command]
+pub async fn store_stat(rel: String) -> Result<Option<StoreStat>, StoreError> {
+    run("store_stat", move |b| stat_at(&b, &rel)).await
 }
 
 #[cfg(test)]
@@ -382,4 +405,16 @@ mod tests {
         assert!(append_at(&b, "../x.jsonl", "{}").is_err());
     }
 
+    #[test]
+    fn stat_gives_size_and_mtime() {
+        let b = temp_base();
+        assert_eq!(stat_at(&b, "artifacts/r/a.html").unwrap(), None);
+        fs::create_dir_all(b.join("artifacts/r")).unwrap();
+        fs::write(b.join("artifacts/r/a.html"), "12345").unwrap();
+        let stat = stat_at(&b, "artifacts/r/a.html").unwrap().unwrap();
+        assert_eq!(stat.size, 5);
+        assert!(stat.mtime > 1_600_000_000_000);
+        assert!(stat_at(&b, "../x").is_err());
+        fs::remove_dir_all(&b).unwrap();
+    }
 }
