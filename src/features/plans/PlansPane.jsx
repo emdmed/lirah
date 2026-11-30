@@ -15,6 +15,7 @@ import { PlanDetail } from './PlanDetail';
 import { PlanPaneProvider } from './PlanPaneContext';
 import { usePlanPaneActions } from './usePlanPaneActions';
 import { PlanRow } from './PlanRow';
+import { plateNumber } from './planPlate';
 import { getTabPrompt } from '../tabs/tabPrompts';
 import { setPlanningMode } from '../planning/planningModeStore';
 import { getTabSession } from '../tabs/terminalActivity';
@@ -119,7 +120,7 @@ export const PlansPane = memo(function PlansPane({ projectPath }) {
                 )}
               </div>
               {shown.map((plan) => (
-                <PlanRow key={plan.id} plan={plan} onOpen={() => setOpenPlanId(plan.id)} />
+                <PlanRow key={plan.id} plan={plan} plate={plateNumber(plans, plan.id)} onOpen={() => setOpenPlanId(plan.id)} />
               ))}
             </div>
           )}
