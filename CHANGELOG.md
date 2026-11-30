@@ -4,6 +4,8 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-11-30
+
 ### Added
 
 - **Workspace orrery (FIG.44)** - The free space under the tab list draws the workspace: a body per tab on an orbit, sized by its uncommitted lines, gold for a tab that is working or needs you, with live, needs-you and uncommitted totals. Click a body to switch to that tab.
@@ -19,6 +21,7 @@ All notable changes to Lirah will be documented in this file.
 - **Task rows** - A title like `Plans: improve the sidebar` sets `PLANS` in its own column. A task with a plan shows it on one line under the title: plan number, chunk strokes, count, stage and `[open]`.
 - **Context chips** - Attached context sits in a well: each chip has an icon for its kind (file, symbol, repo, feature, instructions), file chips have a bar for their share of tokens, and the total is on the right. Cost and breakdown moved to the total's tooltip.
 - **Log days** - In `all logs`, each day opens with its weekday, date, prompts, busiest hour and time working, and each entry ends in a turn mark: a dash as long as the turn when it edited files, a dot when it did not, gold while it runs.
+- **Narrow section tabs** - In a narrow pane, unselected section tabs (tasks, plans, artifacts, log, jobs, agents; tabs, files, features) show their icon instead of an initial.
 
 ## [0.51.1] - 2026-11-30
 
