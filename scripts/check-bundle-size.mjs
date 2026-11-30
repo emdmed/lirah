@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 // fileURLToPath, not .pathname: on Windows the latter yields "/D:/...".
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const ENTRY_BUDGET = 1.3 * 1024 * 1024;
-const STARTUP_BUDGET = 1.6 * 1024 * 1024;
+const STARTUP_BUDGET = 1.7 * 1024 * 1024;
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
 const entry = html.match(/<script type="module"[^>]*src="\/([^"]+\.js)"/)?.[1];

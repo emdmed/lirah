@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -14,8 +14,7 @@ import { TasksProvider } from "./features/tasks/TasksContext";
 import { ToastProvider } from "./features/toast";
 import { TitleTooltips } from "./components/TitleTooltips";
 import { DialogProvider } from "./features/dialogs/DialogProvider";
-import { InstrumentKit } from "./dev/InstrumentKit";
-import { FigureSheet } from "./dev/FigureSheet";
+import { lazyNamed } from "./lib/lazyNamed";
 import "./index.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { perfMark } from "./lib/perf";
@@ -23,6 +22,10 @@ import { initSettings } from "./features/settings/settingsStore";
 import { initWorkspaces } from "./lib/workspaceStore";
 import { runMigrations } from "./lib/migrations";
 import { initOmarchyTheme } from "./themes/omarchy";
+
+// Dev-only sheets; the DEV guard drops them from production builds.
+const InstrumentKit = import.meta.env.DEV && lazyNamed(() => import("./dev/InstrumentKit"), "InstrumentKit");
+const FigureSheet = import.meta.env.DEV && lazyNamed(() => import("./dev/FigureSheet"), "FigureSheet");
 
 // Imports are hoisted, so this marks the point where every module has been
 // evaluated — the JS parse/eval cost sits before it.
@@ -43,7 +46,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <ToastProvider>
       <ThemeProvider>
         <DialogProvider>
-        {showKit ? <InstrumentKit /> : showFigs ? <FigureSheet /> : (
+        {showKit || showFigs ? <Suspense fallback={null}>{showKit ? <InstrumentKit /> : <FigureSheet />}</Suspense> : (
         <WatcherProvider>
           <BookmarksProvider>
             <PromptTemplatesProvider>
