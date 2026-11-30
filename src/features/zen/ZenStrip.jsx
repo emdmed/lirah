@@ -9,7 +9,8 @@ import { activityLamp, tabActivity } from '../tabs/tabActivity';
 import { getTabContextFill } from '../tabs/tabContextFill';
 import { useTabPlans } from '../plans/useTabPlans';
 import { isSettledPlan } from '../plans/TabPlanTier';
-import { chunkRuler } from '../plans/Fig16Chunks';
+import { ChunkStrokes } from '../../components/instrument/ChunkStrokes';
+import { chunkRuler, chunkStrokes } from '../plans/Fig16Chunks';
 import { CHUNK_STATUS, planProgress } from '../plans/planModel';
 import { getTabSession } from '../tabs/terminalActivity';
 import { getLastTurn } from '../tabs/agentHookState';
@@ -24,7 +25,6 @@ import { ContextDrawer } from './ContextDrawer';
 import { toggleDrawer } from './zenDrawerStore';
 
 const noop = () => {};
-const NODE = { done: 'bg-foreground/60', live: 'bg-[var(--ins-lamp)]', fault: 'bg-[var(--ins-fault)]', todo: 'border border-muted-foreground/60' };
 const GHOST = 'h-5 gap-1.5 px-1.5 text-[11px] font-mono tabular-nums text-muted-foreground';
 
 // Agent edits and reads this turn under `root`, and whether any is still running.
@@ -77,6 +77,7 @@ export function ZenStrip({ tabId, zenKey, isActive, visible = isActive, cliName,
   const turn = cliName ? getLastTurn(getTabSession(tabId)) : null;
   const summary = turnSummary(turn, now);
   const ruler = plan && chunkRuler(plan);
+  const strokes = plan && chunkStrokes(plan);
   const liveChunk = ruler?.live >= 0 ? plan.chunks.filter((c) => c.status !== CHUNK_STATUS.SKIPPED)[ruler.live] : null;
 
   return (
@@ -162,10 +163,8 @@ export function ZenStrip({ tabId, zenKey, isActive, visible = isActive, cliName,
           )}
         </span>
         {ruler && ruler.total > 0 && (
-          <span className="flex min-w-0 max-w-[50%] items-center gap-2" title={`${ruler.done} of ${ruler.total} chunks implemented`}>
-            <span aria-hidden="true" className="flex shrink-0 items-center gap-[3px]">
-              {ruler.states.map((st, i) => <span key={i} className={cn('h-1.5 w-1.5', NODE[st])} />)}
-            </span>
+          <span className="flex min-w-0 max-w-[50%] items-center gap-2" title={strokes.label}>
+            <ChunkStrokes {...strokes} />
             {liveChunk && <span className="min-w-0 truncate">chunk {liveChunk.n} · {liveChunk.title}</span>}
           </span>
         )}

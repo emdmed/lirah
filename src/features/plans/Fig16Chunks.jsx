@@ -53,6 +53,21 @@ export function chunkRuler(plan) {
   };
 }
 
+/**
+ * ChunkStrokes' props, pure: one stroke per chunk (the ruler's states with the
+ * skipped chunks put back) and the sentence that reads them out.
+ */
+export function chunkStrokes(plan) {
+  const r = chunkRuler(plan);
+  let i = 0;
+  const states = plan.chunks.map((c) => (c.status === CHUNK_STATUS.SKIPPED ? 'skipped' : r.states[i++]));
+  const fault = plan.chunks[states.indexOf('fault')];
+  const live = plan.chunks[states.indexOf('live')];
+  const label = `${r.done} of ${r.total} chunks done${
+    fault ? `, chunk ${fault.n} needs you` : live ? `, chunk ${live.n} running` : ''}`;
+  return { states, label };
+}
+
 // done… then at most one live, then todo…: the shape <cal-progress> can
 // animate from done/total/live. Any other shape is passed as a states list.
 function isPrefix(states) {

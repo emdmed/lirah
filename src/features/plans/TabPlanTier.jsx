@@ -4,8 +4,8 @@ import { buttonVariants } from '@/components/ui/button';
 import { Lamp } from '../../components/instrument/Lamp';
 import { Scanner } from '../../components/instrument/Scanner';
 import { RowAction } from '../tabs/RowAction';
-import { Fig16Chunks } from './Fig16Chunks';
-import { ProgressReadout } from './parts';
+import { ChunkStrokes } from '../../components/instrument/ChunkStrokes';
+import { chunkStrokes } from './Fig16Chunks';
 import { planStatus, TAG_TONE } from './PlanRow';
 import { AUTOPILOT_STATUS, CHUNK_STATUS, pilotPosition, planMergeTarget, SPLIT_STATUS, UNTITLED_PLAN } from './planModel';
 
@@ -43,6 +43,7 @@ export function TabPlanTier({ plan, note, onOpen, onResume, onStop, onShelve, on
   const ap = plan.autopilot;
 
   const now = nowLine(plan);
+  const strokes = plan.split === SPLIT_STATUS.DONE && total > 0 ? chunkStrokes(plan) : null;
   return (
     <RowAction
       tabIndex={-1}
@@ -60,24 +61,17 @@ export function TabPlanTier({ plan, note, onOpen, onResume, onStop, onShelve, on
           )}
         </span>
         <span className="min-w-0 truncate text-foreground group-hover/well:text-[var(--ins-lamp)]">{title}</span>
-        {tag && (
-          <span
-            className={cn(
-              'ml-auto shrink-0 tabular-nums',
-              TAG_TONE[lampState] ?? 'text-[var(--ins-lamp)]',
-            )}
-          >
-            {tag}
-          </span>
-        )}
+        {/* The strokes sit on the title's line, so the card is the same height with figures on or off. */}
+        <span className="ml-auto flex h-4 shrink-0 items-center gap-1.5">
+          {strokes && (
+            <span className="flex items-center gap-1.5 tabular-nums text-muted-foreground" title={strokes.label}>
+              <ChunkStrokes {...strokes} />
+              {done}/{total}
+            </span>
+          )}
+          {tag && <span className={cn('tabular-nums', TAG_TONE[lampState] ?? 'text-[var(--ins-lamp)]')}>{tag}</span>}
+        </span>
       </span>
-      {/* Every part keeps its room while empty, so the card never changes height. */}
-      <Fig16Chunks
-        plan={plan}
-        blank={plan.split !== SPLIT_STATUS.DONE || total === 0}
-        label={`${done} of ${total} chunks implemented`}
-        fallback={<ProgressReadout plan={plan} done={done} total={total} paper="var(--ins-well)" />}
-      />
       {/* The note gets its own line (kept while empty, so the height holds); beside the keys it clipped to a word. */}
       <span className="h-4 min-w-0 truncate leading-4 text-muted-foreground" title={note ?? now ?? undefined}>{note ?? now}</span>
       <span className="flex min-w-0 items-center justify-end">
