@@ -22,6 +22,7 @@ import { planGit } from '../plans/planGit';
 import { getAgentHookState, getAgentTranscript, needsAttention, settleIfInterrupted, subscribeAgentHooks } from '../tabs/agentHookState';
 import { markNotifier, recentAlerts } from '../../lib/notify';
 import { focusPane } from '../../hooks/usePaneShortcuts';
+import { markSent } from '../tabs/masterSends';
 import { getTabPrompt } from '../tabs/tabPrompts';
 import { getTabTranscript } from '../../lib/terminalSessions';
 import { getSessionTerminal, getTabSession } from '../tabs/terminalActivity';
@@ -409,6 +410,7 @@ export function useAgentControl() {
         replyBefore.set(tab.id, await lastReply(tab));
         const at = Date.now();
         sentAt.set(tab.id, at);
+        markSent(tab.id, sessionId);
         collected.delete(tab.id);
         await getTabPrompt(tab.id).send(text);
         const n = scope(sessionId).tabs.indexOf(tab) + 1;

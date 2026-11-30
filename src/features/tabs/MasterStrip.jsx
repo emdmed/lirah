@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { Best } from '@/components/icons';
 import { cn } from '@/lib/utils';
+import { ChunkStrokes } from '../../components/instrument/ChunkStrokes';
 import { Lamp } from '../../components/instrument/Lamp';
 import { PanelButton } from '../../components/instrument/PanelButton';
 import { masterTabOf, useTabManager } from './TabContext';
 import { getAgentHookState, getAgentHookVersion, subscribeAgentHooks } from './agentHookState';
+import { masterStrokes, sentBy } from './masterSends';
 import { getTabSession } from './terminalActivity';
 import { useDialog } from '../dialogs/DialogProvider';
 
@@ -16,8 +18,8 @@ const MASTER_STATE = {
   permission: { lamp: 'wait', word: 'needs you' },
 };
 
-// The workspace terminal as one plain row above its tabs: mark, name and how
-// many tabs it drives; its keys show under the pointer, on focus and while it
+// The workspace terminal as one plain row above its tabs: mark, name, a stroke
+// per tab and how many of them it has sent work; its keys show under the pointer, on focus and while it
 // is the terminal on screen.
 export function MasterStrip() {
   const { tabs, workspaceTabs, activeWorkspaceId, activeTabId, openMaster, switchTab } = useTabManager();
@@ -28,6 +30,8 @@ export function MasterStrip() {
   const live = master ? MASTER_STATE[agentState(master)] : null;
   const busy = workspaceTabs.filter((t) => agentState(t) === 'working').length;
   const n = workspaceTabs.length;
+  const masterSession = master && getTabSession(master.id);
+  const { states, sent } = masterStrokes(workspaceTabs, (t) => sentBy(t.id, masterSession), agentState);
   const drives = `${n} ${n === 1 ? 'tab' : 'tabs'}${busy ? `, ${busy} working` : ''}`;
   // Resting prints nothing: the open key already says it's there.
   const word = live?.word ?? (master ? null : 'not started');
@@ -59,12 +63,13 @@ export function MasterStrip() {
       <span className={cn('ins-name shrink-0 text-[15px] font-semibold! leading-5', showing ? 'text-foreground' : 'text-foreground/80')}>
         master
       </span>
+      {master && <ChunkStrokes states={states} label={`sent work to ${sent} of ${n} ${n === 1 ? 'tab' : 'tabs'}`} maxWidth={72} />}
       <span
         className="min-w-0 truncate tabular-nums text-muted-foreground"
         title={`${busy} of the ${n} ${n === 1 ? 'tab' : 'tabs'} it drives ${busy === 1 ? 'is' : 'are'} working`}
       >
         {/* Not started, it drives nothing: the row has room for that word only. */}
-        {master && <span aria-hidden="true">drives {busy} of {n}</span>}
+        {master && <span aria-hidden="true">drives {sent} of {n}</span>}
         <span className="sr-only">workspace terminal, drives {drives}{master && !live ? ', idle' : ''}</span>
       </span>
       {/* The lamp and lit crown carry live state; its word is for readers only. */}
