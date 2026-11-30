@@ -1,4 +1,5 @@
 import { Box, DASH, Dim, Figure, INK, Leader, Ruler, STROKE, T, textWidth, useFigureCompact } from '@/components/instrument/figure';
+import { kfmt } from './contextGroups';
 
 // FIG.24: what the next prompt costs, part by part. A dimension chain with
 // one span per payload part (your prompt, files, template, …, the agent's
@@ -19,7 +20,6 @@ const C_CHAIN = 6;
 const C_BUDGET = 18;
 
 const num = (n) => Math.round(n).toLocaleString('en-US');
-const kfmt = (v) => (v >= 1000 ? `${+(v / 1000).toFixed(v >= 100_000 ? 0 : 1)}k` : String(Math.round(v)));
 const money = (c) => (c < 0.01 ? '<$0.01' : `$${c.toFixed(2)}`);
 
 function niceStep(raw) {

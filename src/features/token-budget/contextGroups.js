@@ -35,3 +35,6 @@ export function shortLabel(label, projectPath) {
   if (!projectPath || !label) return label;
   return label.split(projectPath + '/').join('');
 }
+
+// Token counts as the figures print them: 840, 9.9k, 124k.
+export const kfmt = (v) => (v >= 1000 ? `${+(v / 1000).toFixed(v >= 100_000 ? 0 : 1)}k` : String(Math.round(v)));

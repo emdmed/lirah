@@ -1,6 +1,6 @@
 import { CalRecipe, Calibrated } from '@/components/instrument/calibrated';
 import { formatTokenCount } from './tokenCalculations';
-import { groupLabel, sharePct } from './contextGroups';
+import { groupLabel, kfmt, sharePct } from './contextGroups';
 import { basename } from '../../utils/pathUtils';
 
 // FIG.23: what the used context is made of, as Lirah's measuredToned recipe in the atlas hand (measuredAtlas)
@@ -34,7 +34,6 @@ const SHORT = {
 // Ink, darkest-first after the lead: the bar reads by order, not hue.
 const INKS = ['fg', 'mu', 'fa', 'ed', 'e1'];
 
-const kfmt = (v) => (v >= 1000 ? `${+(v / 1000).toFixed(v >= 100_000 ? 0 : 1)}k` : String(Math.round(v)));
 const baseName = (s) => basename(String(s || ''), s);
 
 // The smallest round magnification whose inset still holds `used`.
