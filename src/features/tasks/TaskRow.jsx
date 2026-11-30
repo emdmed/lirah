@@ -48,6 +48,7 @@ export const TaskRow = memo(function TaskRow({
   const draft = !task.planId && !!task.planPath && isDraftPath(task.planPath); // opens in planning mode until approved
   const planning = task.status === TASK_STATUS.PLANNING;
   const hasPlan = (planning || task.status === TASK_STATUS.PLANNED) && !!task.planPath;
+  const scope = SCOPE.exec(task.title);
   const dropLine = drag?.dropLineAt(index);
   const rowRef = useRef(null);
 
@@ -81,23 +82,30 @@ export const TaskRow = memo(function TaskRow({
         />
       )}
       <div className="flex min-w-0 items-start gap-2">
-        <span className="flex h-[18px] shrink-0 items-center">
+        <span className="flex h-[18px] w-3 shrink-0 items-center">
           <Lamp state={lamp.state} blink={lamp.blink} settled={lamp.settled} label={lamp.label} />
         </span>
         {/* Title and its hover actions share a box, so the actions never cover the plan action after it. */}
         <span className="relative flex min-w-0 flex-1 items-start gap-2">
+        {/* lamp · scope (58px) · title; with no scope the title takes both columns. */}
         <button
           type="button"
           onClick={() => onToggleOpen(task.id)}
           aria-expanded={open}
           title={open ? undefined : task.title}
-          className={cn(
-            'min-w-0 flex-1 text-left text-[12px] leading-[18px] cursor-pointer outline-none',
-            done ? 'text-muted-foreground line-through' : 'text-foreground',
-            !open && 'truncate',
-          )}
+          className="flex min-w-0 flex-1 gap-2 text-left text-[12px] leading-[18px] cursor-pointer outline-none"
         >
-          <TaskTitle title={task.title} />
+          {scope && (
+            <span
+              title={scope[1]}
+              className="w-[58px] shrink-0 truncate font-[family-name:var(--font-legend)] text-[9.5px] uppercase tracking-wide text-[var(--ins-faint)]"
+            >
+              {scope[1]}
+            </span>
+          )}
+          <span className={cn('min-w-0 flex-1', done ? 'text-muted-foreground line-through' : 'text-foreground', !open && 'truncate')}>
+            {scope ? scope[2] : task.title}
+          </span>
         </button>
         {formatting && <span className="flex h-[18px] shrink-0 items-center"><Scanner size="sm" label="Formatting as a user story" /></span>}
         {/* Closed rows float the actions over the title's end so hidden buttons don't steal its width. */}
@@ -172,13 +180,8 @@ export const TaskRow = memo(function TaskRow({
   );
 });
 
-// "Plans: improve the sidebar" -> a dim "Plans:" scope, so related tasks group by eye.
+// "Plans: improve the sidebar" -> a "Plans" scope column, so related tasks group by eye.
 const SCOPE = /^([^:\s][^:]{0,23}):\s+(.+)$/s;
-function TaskTitle({ title }) {
-  const m = SCOPE.exec(title);
-  if (!m) return title;
-  return <><span className="font-normal text-muted-foreground">{m[1]}:</span> {m[2]}</>;
-}
 
 // Memoized: rows still re-render while dragging, and markdown parsing is the costly part.
 const TaskNotes = memo(function TaskNotes({ notes, className }) {
