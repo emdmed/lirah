@@ -17,7 +17,9 @@ import { useSetting } from '../settings/settingsStore';
 import { useDialog } from '../dialogs/DialogProvider';
 import { useTabManager } from '../tabs/TabContext';
 import { useWorklog } from './worklogStore';
-import { buildSummaryPrompt, PERIODS, SUMMARY_MODELS } from './worklogSummary';
+import { buildSummaryPrompt, daySums, PERIODS, SUMMARY_MODELS } from './worklogSummary';
+import { dayKey } from './weekGrid';
+import { formatDuration } from '../../lib/formatDuration';
 import { Fig43PromptsWeek } from './Fig43PromptsWeek';
 import '../markdown/markdown.css';
 
@@ -31,6 +33,30 @@ const Markdown = lazy(() =>
 const day = (at) => new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 const time = (at) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const CAPS = 'font-[family-name:var(--font-legend)] text-[9.5px] uppercase tracking-wider text-faint';
+
+// One log entry as a TurnSignal mark: a dash, longer the longer the turn ran,
+// when it edited files; a dot when it only talked. A running turn is lamp gold.
+function TurnMark({ entry }) {
+  const live = entry.endedAt == null;
+  const mins = live ? 0 : Math.max(0, entry.endedAt - entry.at) / 60000;
+  const files = entry.files?.length || 0;
+  const title = live ? 'running' : `${mins < 1 ? '<1' : Math.round(mins)}m · ${files ? plural(files, 'file') : 'talk'}`;
+  return (
+    <span role="img" aria-label={title} title={title} className="flex w-14 shrink-0 items-center justify-end self-center">
+      <span
+        className="ins-round" // the app squares every corner without it
+        data-mark={files ? 'dash' : 'dot'}
+        style={{
+          width: files ? Math.min(38, 4 + 4.5 * mins) : 1.5,
+          height: 1.5,
+          borderRadius: 1.5,
+          background: live ? 'var(--ins-lamp)' : 'var(--ins-legend)',
+        }}
+      />
+    </span>
+  );
+}
 
 // Either/or choices, `/` between them so a pair reads as one switch.
 function Toggle({ options, value, onChange }) {
@@ -131,9 +157,10 @@ export function WorklogPane({ projectPath }) {
   );
 }
 
-function WorklogList({ entries, showRepo }) {
+export function WorklogList({ entries, showRepo }) {
   const [openId, setOpenId] = useState(null);
   const shown = [...entries].reverse();
+  const sums = daySums(entries);
   if (shown.length === 0) {
     return (
       <EmptyLine hint="each prompt sent to Claude Code here is logged with its branch and the files it changed">
@@ -143,10 +170,21 @@ function WorklogList({ entries, showRepo }) {
   }
   return shown.map((e, i) => {
     const open = openId === e.id;
-    const newDay = i === 0 || day(shown[i - 1].at) !== day(e.at);
+    const newDay = i === 0 || dayKey(shown[i - 1].at) !== dayKey(e.at);
+    const sum = sums[dayKey(e.at)];
     return (
       <Fragment key={e.id}>
-        {newDay && <div className="ins-legend px-2.5 pt-2 pb-0.5 text-[11px] text-muted-foreground">{day(e.at)}</div>}
+        {newDay && (
+          <div className="flex flex-col gap-1 px-2.5 pt-2.5 pb-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="ins-name text-[17px] leading-none text-foreground">{new Date(e.at).toLocaleDateString(undefined, { weekday: 'long' })}</span>
+              <span className={CAPS}>{new Date(e.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+            </div>
+            <div className={cn(CAPS, 'tabular-nums')}>
+              {plural(sum.prompts, 'prompt')} · busiest {String(sum.busiestHour).padStart(2, '0')}:00 · {formatDuration(Math.round(sum.workingMs / 60000) * 60000)} working
+            </div>
+          </div>
+        )}
         <div className={cn('flex flex-col gap-1 px-3 py-1.5 text-[11px] edge-b-engraved', !open && 'hover:bg-foreground/5')}>
           <button
             type="button"
@@ -158,8 +196,9 @@ function WorklogList({ entries, showRepo }) {
             <span className={cn('min-w-0 flex-1 text-[13px] text-foreground', open ? 'whitespace-pre-wrap break-words' : 'truncate')}>
               {open ? e.prompt : e.prompt.split('\n')[0]}
             </span>
-            <span className="shrink-0 tabular-nums text-muted-foreground">
-              {e.files == null ? '…' : plural(e.files.length, 'file')}
+            <TurnMark entry={e} />
+            <span className="min-w-[2ch] shrink-0 text-right text-[9.5px] tabular-nums text-faint">
+              {e.files == null ? '…' : e.files.length}
             </span>
           </button>
           {(e.branch || showRepo) && (
