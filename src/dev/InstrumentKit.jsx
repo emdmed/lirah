@@ -18,6 +18,7 @@ import { Detent } from '../components/instrument/Detent';
 import { StepSlider } from '../components/instrument/StepSlider';
 import { SegmentBank } from '../components/instrument/SegmentBank';
 import { SplitKey } from '../components/instrument/SplitKey';
+import { ChunkStrokes } from '../components/instrument/ChunkStrokes';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../components/ui/dialog';
 import { TabRow } from '../features/tabs/TabRow';
@@ -44,6 +45,8 @@ const KIT_TABS = [
 // Kit-only file tree rows (depth, name, agent mark) and plan chunks (body, title).
 const KIT_TREE = [[0, 'src/', null], [1, 'limiter.ts', 'edit-live'], [1, 'schema.ts', 'edit'], [1, 'login.ts', 'read-live'], [1, 'routes.ts', 'read'], [0, 'README.md', null]];
 const KIT_CHUNKS = [['done', 'Bundle fonts'], ['done', 'Reticle Lamp'], ['live', 'Orbit Scanner'], ['next', 'Pane legends'], ['queued', 'Status rail', true]];
+// A 10-chunk plan as strokes: seven done, one skipped, one in flight, one queued.
+const KIT_STROKES = [...Array(6).fill('done'), 'skipped', 'done', 'live', 'todo'];
 
 // Buttons sheet: every role (inline = .tui-btn, no variant) by every state.
 const BUTTON_ROLES = [['primary', 'default'], ['outline', 'outline'], ['ghost', 'ghost'], ['destructive', 'destructive'], ['destructive-fill', 'destructive-fill'], ['inline', null], ['link', 'link']];
@@ -332,6 +335,9 @@ export function InstrumentKit() {
                 </div>
               </div>
             ))}
+          </div>
+          <div className="px-3 pb-2">
+            <ChunkStrokes states={KIT_STROKES} label="7 of 9 chunks implemented, 1 skipped" />
           </div>
         </section>
 
