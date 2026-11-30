@@ -16,7 +16,10 @@ import { TabButton } from '../../components/instrument/TabButton';
 import { Keycap } from '../../components/instrument/Keycap';
 import { Span, SpanRuler, SpanScale } from '../../components/instrument/Span';
 import { jobsPaneRequest, requestTabsPane } from './jobsPane';
-import { groupRuns, jobSteps, runKey, useAgentJobs } from './AgentJobsContext';
+import { groupRuns, jobSteps, runKey, stepBlocks, useAgentJobs } from './AgentJobsContext';
+import { INK } from '../../components/instrument/figure/kit';
+import { useTick } from '../../hooks/useTick';
+import { usePageVisible } from '../../hooks/usePageVisible';
 import { lazyNamed } from '../../lib/lazyNamed';
 import { useTabManager } from '../tabs/TabContext';
 import { PlansPane } from '../plans/PlansPane';
@@ -65,7 +68,8 @@ const STATUS_META = {
 // The repo a job works on (older jobs ran in a throwaway worktree).
 const jobRepo = (job) => job.repoPath || job.cwd;
 
-const spanItem = (j) => ({ startedAt: j.startedAt, endedAt: j.endedAt, running: j.status === 'running' });
+// Jobs with step times draw a step code instead of a Span, so they stay off the shared scale.
+const spanItem = (j) => (j.stepTimes ? {} : { startedAt: j.startedAt, endedAt: j.endedAt, running: j.status === 'running' });
 
 function RightSidebarPanel({ projectPath, onNewTab }) {
   const {
@@ -621,6 +625,53 @@ function outputRuns(output) {
   return runs;
 }
 
+const STEP_INK = {
+  done: { background: INK.fg },
+  live: { background: INK.lamp },
+  fault: { background: INK.fault },
+  stopped: { background: INK.muted },
+  todo: { boxShadow: `inset 0 0 0 1px ${INK.faint}` },
+};
+const STEP_WORD = { done: 'done', live: 'running', fault: 'failed', stopped: 'stopped', todo: 'not reached' };
+
+// A job's elapsed time and its step code: one block per step, 3px + 9px per
+// minute, shrunk together by flex when the code is wider than the card. They
+// own their ticker, so only they redraw each second while the job runs.
+function JobElapsed({ job }) {
+  const running = job.status === 'running';
+  const now = useTick(usePageVisible() && running);
+  const elapsed = formatTimer((running ? now : job.endedAt || now) - job.startedAt);
+  return (
+    <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground" title={running ? 'Running' : `Took ${elapsed}`}>
+      {elapsed}
+    </span>
+  );
+}
+
+function StepCode({ job }) {
+  const now = useTick(usePageVisible() && job.status === 'running');
+  const blocks = stepBlocks(job, now).map((b, i) => ({
+    ...b,
+    title: `step ${i + 1} · ${b.cli} · ${b.ms == null ? STEP_WORD.todo : formatTimer(b.ms)}`,
+  }));
+  return (
+    <div
+      role="img"
+      aria-label={`Steps: ${blocks.map((b) => (b.ms == null ? b.title : `${b.title} · ${STEP_WORD[b.state]}`)).join(', ')}`}
+      className="mt-1 flex gap-[3px] pl-6 pr-2.5"
+    >
+      {blocks.map((b, i) => (
+        <span
+          key={i}
+          title={b.title}
+          className="h-2.5 min-w-px rounded-[1.5px]"
+          style={{ flex: `0 1 ${3 + ((b.ms || 0) / 60000) * 9}px`, ...STEP_INK[b.state] }}
+        />
+      ))}
+    </div>
+  );
+}
+
 const JobCard = memo(function JobCard({ job, pastRuns, archived, actions }) {
   const [expanded, setExpanded] = useState(false);
   const logRef = useRef(null);
@@ -663,7 +714,8 @@ const JobCard = memo(function JobCard({ job, pastRuns, archived, actions }) {
         >
           {job.label}
         </button>
-        {job.startedAt && (
+        {job.startedAt && job.stepTimes && <JobElapsed job={job} />}
+        {job.startedAt && !job.stepTimes && (
           <Span
             startedAt={job.startedAt}
             endedAt={job.endedAt}
@@ -672,6 +724,8 @@ const JobCard = memo(function JobCard({ job, pastRuns, archived, actions }) {
           />
         )}
       </div>
+
+      {job.stepTimes && <StepCode job={job} />}
 
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 pr-2.5 pb-2 text-[11px]">
         <span className="min-w-0 truncate text-muted-foreground">

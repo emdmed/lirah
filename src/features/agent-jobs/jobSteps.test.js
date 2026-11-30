@@ -4,7 +4,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ onCloseRequested() {} }) }));
 
-const { groupRuns, jobSteps, nextStepIndex, stepTimes } = await import('./AgentJobsContext');
+const { groupRuns, jobSteps, nextStepIndex, stepBlocks, stepTimes } = await import('./AgentJobsContext');
 
 const steps = [{ cli: 'claude', prompt: 'a' }, { cli: 'codex', prompt: 'b' }, { cli: 'claude', prompt: 'c' }];
 
@@ -49,4 +49,18 @@ it.each(['done', 'failed', 'cancelled'])('closes the last step when the job ends
 it('leaves a job from before step times without any', () => {
   expect(stepTimes({ status: 'running' }, 5)).toBeUndefined();
   expect(stepTimes({ status: 'running' }, 5, true)).toBeUndefined();
+});
+
+it('gives the step code one block per step, faint after a failure', () => {
+  const failed = { status: 'failed', steps, stepTimes: [{ startedAt: 0, endedAt: 60000 }, { startedAt: 60000, endedAt: 90000 }] };
+  expect(stepBlocks(failed, 0)).toEqual([
+    { cli: 'claude', state: 'done', ms: 60000 },
+    { cli: 'codex', state: 'fault', ms: 30000 },
+    { cli: 'claude', state: 'todo', ms: null },
+  ]);
+  const running = { status: 'running', steps, stepTimes: [{ startedAt: 0, endedAt: 10 }, { startedAt: 10 }] };
+  expect(stepBlocks(running, 50).map((b) => [b.state, b.ms])).toEqual([['done', 10], ['live', 40], ['todo', null]]);
+  expect(stepBlocks({ status: 'cancelled', cli: 'claude', stepTimes: [{ startedAt: 0, endedAt: 5 }] }, 0)).toEqual([
+    { cli: 'claude', state: 'stopped', ms: 5 },
+  ]);
 });

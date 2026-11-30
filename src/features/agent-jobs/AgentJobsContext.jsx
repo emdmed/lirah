@@ -50,6 +50,24 @@ export function stepTimes(job, at, open = false) {
   return open ? [...times, { startedAt: at }] : times;
 }
 
+/**
+ * One block per step for the card's step code: the step's cli, its state (done |
+ * live | fault | stopped | todo) and how long it took in ms, null when not reached.
+ */
+export function stepBlocks(job, now) {
+  const times = job.stepTimes || [];
+  return jobSteps(job).map((step, i) => {
+    const t = times[i];
+    if (!t) return { cli: step.cli, state: 'todo', ms: null };
+    const last = i === times.length - 1;
+    let state = 'done';
+    if (!t.endedAt) state = 'live';
+    else if (last && job.status === 'failed') state = 'fault';
+    else if (last && (job.status === 'cancelled' || job.status === 'interrupted')) state = 'stopped';
+    return { cli: step.cli, state, ms: (t.endedAt || now) - t.startedAt };
+  });
+}
+
 // Re-runs of the same job share one card: same recipe, or same label, repo and steps.
 export const runKey = (j) => j.recipeId || JSON.stringify([j.label, j.repoPath || j.cwd, jobSteps(j)]);
 
