@@ -22,7 +22,6 @@ import { Fig39Carried } from '../features/plans/Fig39Carried';
 import { Fig40ChangesWeek } from '../features/worklog/Fig40ChangesWeek';
 import { Fig41ChangesDay } from '../features/worklog/Fig41ChangesDay';
 import { Fig43PromptsWeek } from '../features/worklog/Fig43PromptsWeek';
-import { Fig44Workspace } from '../features/tabs/Fig44Workspace';
 import { dayKey } from '../features/worklog/weekGrid';
 import { Fig11Merge } from '../features/git/Fig11Merge';
 import { Fig14Budget } from '../features/token-budget/Fig14Budget';
@@ -263,16 +262,6 @@ const DAY_FEATURES = [
 const DAY_TITLES = { p1: 'Drift figure in plan detail', p2: 'Decisions carried', t1: 'Fix tab close' };
 const WEEK_RELEASES = [{ tag: 'v0.9.3', at: NOW - 4 * 1440 * MIN }, { tag: 'v0.9.4', at: NOW - 60 * MIN }];
 
-// FIG 44: one tab waiting, one working, the rest carrying diffs or clean.
-const ORBIT_TABS = [
-  { id: 'a', name: 'Alkor', lines: 18_000, state: null },
-  { id: 'b', name: 'nevo-terminal', lines: 420, state: 'live' },
-  { id: 'c', name: 'calibrated', lines: 12_000, state: 'wait' },
-  { id: 'd', name: 'docs', lines: 0, state: null },
-  { id: 'e', name: 'site', lines: 36, state: null },
-];
-const ORBIT_MANY = Array.from({ length: 20 }, (_, i) => ({ id: `m${i}`, name: `tab ${i + 1}`, lines: i % 3 ? 10 ** (i % 5) : 0, state: i === 4 ? 'live' : null }));
-
 const FIGS = [
   { n: 6, w: 400, paper: 'var(--ins-raised)', el: () => <Fig06Context tokenUsage={TOKEN_USAGE} fallback={fb('context 86k / 200k')} /> },
   { n: 9, w: 480, paper: 'var(--ins-well)', el: () => <Fig09Loop plan={PLAN} pos={{ chunk: LIVE, index: 7, total: 11 }} elapsed="41m" fallback={fb('auto-pilot chunk 7/11')} /> },
@@ -308,9 +297,6 @@ const FIGS = [
   { n: 41, w: 660, el: () => <Fig41ChangesDay features={DAY_FEATURES} talk={{ [WEEK[6]]: 3 }} releases={[{ tag: 'v0.9.4', at: NOW - 2 * H }]} titles={DAY_TITLES} day={WEEK[6]} /> },
   { n: 43, w: 318, el: () => <Fig43PromptsWeek entries={WEEK_PROMPTS} now={NOW} /> },
   { n: '43n', w: 200, el: () => <Fig43PromptsWeek entries={WEEK_PROMPTS} now={NOW} /> },
-  { n: 44, w: 320, el: () => <Fig44Workspace tabs={ORBIT_TABS} workspace="main" width={320} /> },
-  { n: '44s', w: 236, el: () => <Fig44Workspace tabs={ORBIT_TABS.slice(0, 3)} workspace="main" width={236} /> },
-  { n: '44m', w: 320, el: () => <Fig44Workspace tabs={ORBIT_MANY} workspace="main" width={320} /> },
   { n: 19, w: 360, el: () => <Fig19Detail name="Fig20Timeline.jsx" lineCount={284} levels={LEVELS} chosen="signatures" defaultLevel="skeleton" paper="var(--ins-panel)" /> },
   { n: '19k', w: 240, el: () => <Fig19Detail name="Fig20Timeline.jsx" lineCount={284} levels={LEVELS} chosen="skeleton" defaultLevel="skeleton" paper="var(--ins-panel)" /> },
 ];

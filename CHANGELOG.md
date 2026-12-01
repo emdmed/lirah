@@ -4,6 +4,10 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- **Workspace orrery (FIG.44)** - The drawing of the workspace under the tab list is gone; the pane's foot names the tabs that need you again.
+
 ## [0.52.0] - 2026-11-30
 
 ### Added
