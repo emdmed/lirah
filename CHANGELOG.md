@@ -4,6 +4,12 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-01
+
+### Added
+
+- **Dev channel** - Releases from the `dev` branch are published as prereleases. `LIRAH_CHANNEL=dev` on the install script picks them, and `lirah update` stays on the chosen channel. Stable stays the default.
+
 ## [0.53.0] - 2026-12-01
 
 ### Changed
