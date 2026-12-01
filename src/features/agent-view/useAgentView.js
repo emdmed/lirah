@@ -93,11 +93,21 @@ export function useAgentView({ sessionId, cli, running, visible, hostRef }) {
       if (!e.target.closest?.('[data-pane="2"], [data-pane="3"]')) return;
       interrupt();
     };
+    // A character typed at the view goes to the prompt box: focus moves on
+    // keydown, so the key itself lands there. Bubble phase, after `[ ]` and `:`.
+    const onType = (e) => {
+      if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || !shown || !mine()) return;
+      // The body has focus when the covered terminal had it.
+      if (e.target !== document.body && !e.target.closest?.('[data-agent-view]')) return;
+      hostRef.current.closest('[data-tab-active]').querySelector('[data-pane="3"] textarea')?.focus({ preventScroll: true });
+    };
     window.addEventListener('keydown', onToggleKey, true);
     window.addEventListener('keydown', onEscape);
+    window.addEventListener('keydown', onType);
     return () => {
       window.removeEventListener('keydown', onToggleKey, true);
       window.removeEventListener('keydown', onEscape);
+      window.removeEventListener('keydown', onType);
     };
   }, [on, visible, shown, working, hostRef, toggle, interrupt]);
 

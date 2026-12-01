@@ -18,7 +18,7 @@
 // Handlers: App.jsx (tabs, Alt+A, Zen columns), usePaneShortcuts (Alt+1-4, Zen drawers),
 // useTabShortcuts (incl. Ctrl+Shift+E), useViewModeShortcuts,
 // useTextareaShortcuts, useHelpShortcut, useBookmarksShortcut,
-// useCommandPalette, useTerminal's key handler (Ctrl+F/G/Shift+F with the
+// useCommandPalette, useAgentView (Alt+G, typing), useTerminal's key handler (Ctrl+F/G/Shift+F with the
 // terminal focused), useRowCursor (files pane).
 
 import { isFocusMode } from './focusMode';
@@ -67,6 +67,7 @@ export const SHORTCUTS = [
   // Agent & CLI
   { id: 'cli', keys: ['Ctrl', 'K'], description: 'Launch CLI / Tree View', category: 'Agent & CLI', hint: { bar: 'ctrl', label: 'cli' }, paletteCommand: 'launch', match: (e) => e.ctrlKey && e.key === 'k' },
   { id: 'agent-view', keys: ['Alt', 'G'], description: 'Agent View / Terminal', category: 'Agent & CLI', note: 'with the agent view setting on; the next prompt brings the view back', match: (e) => alt(e) && !e.shiftKey && e.code === 'KeyG' },
+  { id: 'agent-type', keys: ['a-z'], description: 'Type Into the Prompt', category: 'Agent & CLI', note: 'agent view focused; any character but [ ] : and Space' },
   { id: 'clear-context', keys: ['Ctrl', 'Shift', 'L'], description: 'Clear CLI Context', category: 'Agent & CLI', hint: { bar: 'ctrl+shift', label: 'clear ctx' }, paletteCommand: 'clear', match: (e) => e.ctrlKey && e.shiftKey && e.key === 'L' },
 
   // Files & search
