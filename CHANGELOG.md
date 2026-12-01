@@ -4,6 +4,17 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-01
+
+### Added
+
+- **Agent view (off by default)** - Claude Code's conversation as turns over its terminal. Each turn has a numbered head with its length and time, and its steps hang on one line down to the reply. Three or more finished steps fold into a strip that draws each step as a mark as long as it took. Rows show lines changed, lines read or failed, and open to the command, its output or the diff. Agents sent out together are drawn on orbits. A line at the bottom says what Claude is doing and has a bar per turn to jump to (`[` and `]` step through them). Prompts go through the prompt box and Esc interrupts a turn. The terminal comes back for permission prompts, questions and plan approval, and with Alt+G. Turn it on in Settings, Agent, or with `:agent-view on`.
+- **Agent view: labels in replies** - A line that opens with a flag (`⚠ F1:`), a suggestion (`R1:`), `Decision:` or `Assumed:` gets that label in a box, and a flag sits on a warn tint. An image attached to a prompt shows as a picture icon with its number.
+
+### Fixed
+
+- **Numbered lists in markdown** - Numbered lists show their numbers again in the markdown viewer, task rows and the log.
+
 ## [0.55.0] - 2026-12-01
 
 ### Changed
