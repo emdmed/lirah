@@ -280,7 +280,7 @@ select option { background-color: var(--ins-raised); color: var(--color-foregrou
 
 /* A desk set apart from the panels (a theme's ui.gutter, e.g. Shire): what is
    printed on the desk rather than a panel face takes the desk's own ink. */
-:root[data-desk] :is(.ins-pane-legend, .tui-pane-info, .chassis-rail) {
+:root[data-desk] :is(.ins-pane-legend, .ins-pane-header, .tui-pane-info, .chassis-rail) {
   --color-foreground: var(--ins-desk-ink);
   --color-muted-foreground: color-mix(in srgb, var(--ins-desk-ink) 72%, var(--ins-gutter));
   --ins-legend: var(--ins-desk-ink);
@@ -349,13 +349,13 @@ select option { background-color: var(--ins-raised); color: var(--color-foregrou
 }
 :root[data-trim="gilt"] .tui-pane:not(.tui-float, .tui-dialog)::after {
   outline: 1px solid color-mix(in srgb, var(--ins-lamp) 22%, transparent);
-  outline-offset: -4px;
+  outline-offset: -2px;
 }
 /* Rows run to the pane's edge; the band outside the inlay is painted over in
    the face so their hairlines stop at the inlay instead of crossing it. The
    frame's resting line joins the band; focus still inks it. */
-:root[data-trim="gilt"] .tui-pane:not(.tui-float, .tui-dialog) { --inlay-mask: inset 0 0 0 4px var(--ins-panel); }
-:root[data-trim="gilt"] .tui-pane.tui-pane-screen { --inlay-mask: inset 0 0 0 4px var(--ins-glass); }
+:root[data-trim="gilt"] .tui-pane:not(.tui-float, .tui-dialog) { --inlay-mask: inset 0 0 0 2px var(--ins-panel); }
+:root[data-trim="gilt"] .tui-pane.tui-pane-screen { --inlay-mask: inset 0 0 0 2px var(--ins-glass); }
 :root[data-trim="gilt"] .tui-pane:not(.tui-float, .tui-dialog)::after { box-shadow: var(--inlay-mask); }
 :root[data-trim="gilt"] .tui-pane:not(.tui-float, .tui-dialog, :focus-within, .terminal-live)::after { border-color: var(--ins-panel); }
 :root[data-trim="gilt"] .tui-pane.tui-pane-screen:not(:focus-within, .terminal-live)::after { border-color: var(--ins-glass); }
@@ -410,7 +410,7 @@ select option { background-color: var(--ins-raised); color: var(--color-foregrou
 :root[data-material="porcelain"] .tui-pane:not(.tui-float, .tui-dialog) { --rim: #2b4aa0; }
 :root:is([data-material="leather"], [data-material="porcelain"]) .tui-pane:not(.tui-float, .tui-dialog)::after {
   outline: none;
-  box-shadow: var(--inlay-mask), inset 0 0 0 5px var(--ins-lamp), inset 0 0 0 7px var(--face), inset 0 0 0 7.6px var(--rim);
+  box-shadow: var(--inlay-mask), inset 0 0 0 3px var(--ins-lamp), inset 0 0 0 5px var(--face), inset 0 0 0 5.6px var(--rim);
 }
 /* Maki-e: gold dust settling into the face's bottom-right corner, one firmer hairline. */
 :root[data-material="lacquer"] .tui-pane:not(.tui-float, .tui-dialog)::after {
@@ -419,7 +419,7 @@ select option { background-color: var(--ins-raised); color: var(--color-foregrou
   outline-offset: -5px;
 }
 /* The negoro desk is dark: gilt printed on it stays bright. */
-:root[data-material="lacquer"] :is(.ins-pane-legend, .tui-pane-info, .chassis-rail) { --ins-lamp: var(--color-lamp); }
+:root[data-material="lacquer"] :is(.ins-pane-legend, .ins-pane-header, .tui-pane-info, .chassis-rail) { --ins-lamp: var(--color-lamp); }
 :root[data-material="lacquer"] .tui-pane:is(:focus-within, .terminal-live)::before { color: var(--color-lamp); }
 /* Atlas (Atlas, Atlas Night): engraved plates printed on aged paper, as in an
    18th-century star atlas. Legends in roman caps and lines in the theme's
@@ -446,7 +446,7 @@ select option { background-color: var(--ins-raised); color: var(--color-foregrou
   background-image: none;
 }
 /* Atlas Night's desk is dark: vermilion printed on it stays bright. */
-:root[data-material="atlas"][data-theme="dark"] :is(.ins-pane-legend, .tui-pane-info, .chassis-rail) { --ins-lamp: var(--color-lamp); }
+:root[data-material="atlas"][data-theme="dark"] :is(.ins-pane-legend, .ins-pane-header, .tui-pane-info, .chassis-rail) { --ins-lamp: var(--color-lamp); }
 :root[data-material="atlas"][data-theme="dark"] .tui-pane:is(:focus-within, .terminal-live)::before { color: var(--color-lamp); }
 /* Pane numbers set like plate numbers: old-style figures in the name face. */
 :root[data-material="atlas"] .ins-pane-key {
@@ -2541,7 +2541,6 @@ body {
     padding: 1px 5px 2px;
     white-space: nowrap;
     color: var(--color-muted-foreground);
-    background: var(--pane-bg);
     letter-spacing: 0;
     text-transform: none;
     pointer-events: auto;
@@ -2601,22 +2600,62 @@ body {
     pointer-events: auto;
   }
 
-  /* Sections: the frame line runs 14px between their notches, and on to the
-     right end. Clipped, so a crowded row never reaches the trailing keys. */
-  .ins-pane-legend > .ins-pane-sections {
+  /* A sectioned pane's header row, under a plain frame line (PaneLegend):
+     pane number, sections, marks, pane keys. On the desk colour, like the
+     title bar, flush with the frame. */
+  .ins-pane-header {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    height: 34px;
+    gap: 8px;
+    padding: 0 4px 0 8px;
+    background: var(--ins-gutter);
+    border-bottom: 1px solid var(--ins-edge-strong);
+  }
+  /* The files pane pads its content 4px a side; its header still runs edge to edge. */
+  [data-pane="1"] > .ins-pane-header { margin-inline: -4px; }
+  .ins-pane-header .ins-pane-key { color: var(--ins-faint); transition: color var(--ins-cool) var(--ins-ease); }
+  .tui-pane:focus-within > .ins-pane-header .ins-pane-key { color: var(--ins-lamp); transition-duration: var(--ins-warm); }
+  .ins-pane-sections {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
     flex: 1 1 0;
     min-width: 0;
-    gap: 14px;
-    padding: 0;
-    background: none;
+    gap: 4px;
     overflow-x: clip;
-    pointer-events: none;
   }
-  /* Narrow pane: the others drop to initials and close up, so all stay in reach. */
-  .ins-pane-legend > .ins-pane-sections[data-compact] { gap: 6px; }
-  .ins-pane-sections[data-compact] .ins-tab:not([aria-selected="true"]) .ins-tab-rest { display: none; }
+  /* The chosen section is the pane's name: the name face, the largest type in
+     the pane, with an ink run on the header's rule under it. The whole row
+     height is the target. */
+  .ins-pane-sections .ins-tab {
+    align-self: stretch;
+    padding: 0 6px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .ins-pane-sections .ins-tab:hover { box-shadow: 0 1px 0 0 var(--color-muted-foreground); }
+  .ins-pane-sections .ins-tab[aria-selected="true"] {
+    font: italic 400 18px/1 var(--font-name);
+    text-transform: capitalize;
+    box-shadow: 0 1px 0 0 var(--color-foreground);
+  }
+  /* A count belongs to its word: small, raised against it. */
+  .ins-pane-sections .ins-tab-count { align-self: center; margin-bottom: 6px; font: 400 10px/1 var(--font-legend); }
+  /* Narrow pane (fitSections): sections give up their name for their icon one
+     at a time from the far end; at the narrowest the icons close up and rest
+     their counts. The chosen one keeps its name. */
   .ins-tab .ins-tab-icon { display: none; }
-  .ins-pane-sections[data-compact] .ins-tab:not([aria-selected="true"]) .ins-tab-icon { display: block; }
+  .ins-tab[data-shed]:not([aria-selected="true"]) .ins-tab-rest { display: none; }
+  .ins-tab[data-shed]:not([aria-selected="true"]) .ins-tab-icon { display: block; width: 14px; height: 14px; margin-right: 1px; }
+  .ins-pane-sections[data-tight] { gap: 0; }
+  .ins-pane-sections[data-tight] .ins-tab { padding-inline: 4px; }
+  .ins-pane-sections[data-tight] .ins-tab[data-shed]:not([aria-selected="true"]) .ins-tab-count { display: none; }
+  /* Pane keys in the header recede to the pane number's ink until the pane
+     is in use. */
+  .ins-pane-header .ins-key:not(:hover, :focus-visible) { color: var(--ins-faint); }
+  .tui-pane:is(:hover, :focus-within) > .ins-pane-header .ins-key:not(:hover, :focus-visible) { color: var(--color-muted-foreground); }
 
   /* The title holds; a crowded right end shrinks (its min-w-0 children truncate). */
   .ins-pane-legend > :first-child { flex-shrink: 0; }

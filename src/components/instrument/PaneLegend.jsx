@@ -1,11 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Lamp } from './Lamp';
 
-// Sections that don't fit drop to initials (CSS, on data-compact), measured at full names.
+// Sections that don't fit give up their name for their icon, one at a time
+// from the far end (CSS, on data-shed; the chosen one keeps its name). Still
+// too wide with all shed: data-tight closes the icons up and rests their counts.
 function fitSections(el) {
   if (!el) return;
-  el.removeAttribute('data-compact');
-  if (el.scrollWidth > el.clientWidth) el.setAttribute('data-compact', '');
+  el.removeAttribute('data-tight');
+  const tabs = [...el.children];
+  tabs.forEach((t) => t.removeAttribute('data-shed'));
+  const over = () => el.scrollWidth > el.clientWidth;
+  for (let i = tabs.length - 1; i >= 0 && over(); i--) tabs[i].setAttribute('data-shed', '');
+  if (over()) el.setAttribute('data-tight', '');
 }
 
 // [ ] step through a pane's sections; true when the key was taken. Alt is
@@ -23,9 +29,9 @@ export function stepSection(e, sections, current, onSection) {
 // mono; `trailing` (a key hint, usually) sits on the right end. The number
 // lights from CSS when the pane holds focus; `lit` lights it (and the lamp)
 // explicitly. A `status` mark stands in for the lamp.
-// `sections` (TabButtons) stand in for the name, each in its own notch of the
-// frame line: `1 tabs ── files ── features ······ 12 ‹`; the marks then sit
-// after them. `sectionsLabel` names the tablist.
+// With `sections` (TabButtons) the pane gets a header row under a plain frame
+// line instead: `1 Tabs files features ······ 12 ‹`. The empty legend stays
+// for the arrival hairline. `sectionsLabel` names the tablist.
 export function PaneLegend({ index, title, sections, sectionsLabel, status, note, lit = false, lamp, trailing }) {
   const lampState = lamp ?? (lit ? 'on' : 'off');
   const sectionsRef = useRef(null);
@@ -45,16 +51,27 @@ export function PaneLegend({ index, title, sections, sectionsLabel, status, note
       {note != null && <span className="ins-pane-legend-note">{note}</span>}
     </>
   );
-  const hasMarks = status != null || lamp != null || lit || note != null;
+  const key = index != null && <span className="ins-legend ins-pane-key" data-lit={lit || undefined}>{index}</span>;
+  if (hasSections) {
+    return (
+      <>
+        <div className="ins-pane-legend" />
+        <div className="ins-pane-header">
+          {key}
+          <div ref={sectionsRef} role="tablist" aria-label={sectionsLabel} className="ins-pane-sections">{sections}</div>
+          {marks}
+          {trailing}
+        </div>
+      </>
+    );
+  }
   return (
     <div className="ins-pane-legend">
       <span>
-        {index != null && <span className="ins-legend ins-pane-key" data-lit={lit || undefined}>{index}</span>}
-        {!hasSections && <span className="ins-name ins-pane-name">{title}</span>}
-        {!hasSections && marks}
+        {key}
+        <span className="ins-name ins-pane-name">{title}</span>
+        {marks}
       </span>
-      {hasSections && <div ref={sectionsRef} role="tablist" aria-label={sectionsLabel} className="ins-pane-sections">{sections}</div>}
-      {hasSections && hasMarks && <span>{marks}</span>}
       {trailing && <span>{trailing}</span>}
     </div>
   );

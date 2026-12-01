@@ -64,7 +64,7 @@ const SIZES = {
   md: "max-w-[540px]",
   lg: "max-w-[720px]",
   xl: "max-w-[960px]",
-  full: "max-w-[calc(100vw-24px)] h-[calc(100vh-24px)]",
+  full: "max-w-[calc(100vw-8px)] h-[calc(100vh-12px)]",
 }
 
 // A dialog is a pane floating over the app, drawn like the focused pane:

@@ -75,12 +75,12 @@ function FeaturesSection({ projectPath }) {
   );
 }
 
-/** The folded files pane: its expand key sits on the frame line, where the collapse key was. */
+/** The folded files pane: its expand key sits where the header's collapse key was. */
 export function LeftSidebarRail({ onUnfold }) {
   return (
-    <div data-pane="1" className="relative flex flex-col items-center pt-5 my-1.5 mr-3 shrink-0 w-7 bg-[var(--ins-panel)]">
-      {/* -9px: centres the 20px key on the legend line, 1px into the face (legend: 14px tall from the pane top, face inset 6px). */}
-      <PanelButton icon={ChevronRight} onClick={onUnfold} title="Expand pane" aria-label="Expand pane" className="absolute -top-[9px] left-1/2 -translate-x-1/2" />
+    <div data-pane="1" className="relative flex flex-col items-center pt-9 my-1.5 mr-1 shrink-0 w-7 bg-[var(--ins-panel)]">
+      {/* 8px: level with the header's collapse key (header: 34px, 7px under the pane top; this rail starts 6px lower). */}
+      <PanelButton icon={ChevronRight} onClick={onUnfold} title="Expand pane" aria-label="Expand pane" className="absolute top-[8px] left-1/2 -translate-x-1/2" />
       <Keycap size="sm">1</Keycap>
     </div>
   );
@@ -161,7 +161,7 @@ export const LeftSidebar = memo(function LeftSidebar({
 
   return (
     <>
-      <Sidebar ref={sidebarRef} collapsible="none" className="tui-pane bg-transparent m-0 px-1 pt-[16px] pb-3 shrink-0 overflow-hidden h-full flex flex-col" data-pane="1" data-title={`[1] ${section}`} data-legend style={{ width: sidebarWidth }}
+      <Sidebar ref={sidebarRef} collapsible="none" className="tui-pane bg-transparent m-0 px-1 pt-[7px] pb-3 shrink-0 overflow-hidden h-full flex flex-col" data-pane="1" data-title={`[1] ${section}`} data-legend style={{ width: sidebarWidth }}
         onKeyDown={(e) => {
           if (e.target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
           if (!stepSection(e, SECTIONS, section, setSection)) return;
@@ -313,7 +313,7 @@ export const LeftSidebar = memo(function LeftSidebar({
         </SidebarContent>
       </Sidebar>
       <div
-        className={`group/resize relative w-3 cursor-col-resize z-50 shrink-0 before:absolute before:inset-y-1.5 before:left-1/2 before:w-px before:-ml-px before:transition-colors hover:before:bg-[var(--ins-edge-strong)] ${isResizing ? 'before:bg-[var(--ins-lamp)]' : ''}`}
+        className={`group/resize relative w-1 cursor-col-resize z-50 shrink-0 after:absolute after:inset-y-0 after:-inset-x-1 before:absolute before:inset-y-1.5 before:left-1/2 before:w-px before:-ml-px before:transition-colors hover:before:bg-[var(--ins-edge-strong)] ${isResizing ? 'before:bg-[var(--ins-lamp)]' : ''}`}
         onMouseDown={handleResizeStart}
       />
     </>

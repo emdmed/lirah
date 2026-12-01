@@ -321,7 +321,7 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
     // on a keycap instead of a rotated label.
     const railJobs = visibleJobs.slice(0, 8).map((runs) => runs[0]);
     return (
-      <div data-pane="4" className="flex flex-col items-center gap-2 py-2 my-3 mx-3 shrink-0 w-7 edge-engraved bg-[var(--ins-panel)]">
+      <div data-pane="4" className="flex flex-col items-center gap-2 py-2 mt-1.5 mb-2.5 mx-1 shrink-0 w-7 edge-engraved bg-[var(--ins-panel)]">
         <button
           onClick={() => setCollapsedOverride(false)}
           type="button"
@@ -417,7 +417,7 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
         tabIndex={0}
         onMouseDown={startResize}
         onKeyDown={resizeByKey}
-        className="relative w-3 shrink-0 cursor-col-resize outline-none before:absolute before:inset-y-1.5 before:left-1/2 before:w-px before:-ml-px before:transition-colors hover:before:bg-[var(--ins-edge-strong)] active:before:bg-[var(--ins-lamp)] focus-visible:before:bg-[var(--ins-lamp)]"
+        className="relative z-50 w-1 shrink-0 cursor-col-resize after:absolute after:inset-y-0 after:-inset-x-1 outline-none before:absolute before:inset-y-1.5 before:left-1/2 before:w-px before:-ml-px before:transition-colors hover:before:bg-[var(--ins-edge-strong)] active:before:bg-[var(--ins-lamp)] focus-visible:before:bg-[var(--ins-lamp)]"
         title="Drag to resize (or ←/→)"
       />
     <div
@@ -444,7 +444,7 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
       data-pane="4"
       data-title={`[4] ${tab}`}
       data-legend
-      className="tui-pane flex flex-col shrink-0 overflow-hidden pt-[16px] my-1.5 mr-3 text-sidebar-foreground outline-none"
+      className="tui-pane flex flex-col shrink-0 overflow-hidden pt-[7px] mr-1 mb-1 text-sidebar-foreground outline-none"
     >
       <PaneLegend
         index={4}
@@ -461,11 +461,10 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
             <TabButton active={tab === 'log'} onClick={() => setTab('log')} label="log" icon={Log} />
             <TabButton active={tab === 'jobs'} onClick={() => setTab('jobs')} label="jobs" icon={Jobs} count={runningJobs} lamp={runningJobs > 0} scope="all repos" />
             {(totalActiveCount > 0 || tab === 'agents') && (
-              <TabButton active={tab === 'agents'} onClick={() => setTab('agents')} label="agents" icon={Agent} count={totalActiveCount} scope="all tabs" />
+              <TabButton active={tab === 'agents'} onClick={() => setTab('agents')} label="agents" icon={Agent} count={totalActiveCount} lamp={totalActiveCount > 0} scope="all tabs" />
             )}
           </>
         }
-        lamp={runningJobs + totalActiveCount > 0 ? 'on' : undefined}
         trailing={
           <>
             <PanelButton
