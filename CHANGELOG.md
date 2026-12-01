@@ -4,6 +4,13 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-01
+
+### Changed
+
+- **Side pane headers** - The files and workspace panes have a header row on the title bar's background: the pane number, the sections and the pane keys in one line. The chosen section is set as the pane's name with an ink run under it. Counts sit small against their word, sections give up their name for an icon one at a time when the pane is narrow, and the widen and collapse keys stay faint until the pane is in use. A running job or subagent lights only its own section.
+- **Tighter gutters** - 4px between panes and at the window edge, down from 12px.
+
 ### Removed
 
 - **Workspace orrery (FIG.44)** - The drawing of the workspace under the tab list is gone; the pane's foot names the tabs that need you again.
