@@ -1,6 +1,7 @@
 #!/bin/bash
 # Nevo Terminal Installation Script
 # Usage: curl -fsSL https://raw.githubusercontent.com/emdmed/lirah/main/scripts/install.sh | bash
+# Dev channel (prereleases too): curl -fsSL .../install.sh | LIRAH_CHANNEL=dev bash  (LIRAH_CHANNEL=stable switches back)
 # Local build: LIRAH_SOURCE=/path/to/checkout bash scripts/install.sh  (builds that tree as it is, no clone)
 # Note: This script requires bash (not sh/dash) due to bashisms like pipefail
 
@@ -48,6 +49,9 @@ fi
 INSTALL_URL="https://raw.githubusercontent.com/$REPO/main/scripts/install.sh"
 # Records the installed release so `lirah update` can skip a rebuild when nothing changed
 VERSION_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/$APP_NAME/installed-version"
+# Release channel, stable or dev. Remembered so `lirah update` stays on the chosen one.
+CHANNEL_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/$APP_NAME/channel"
+CHANNEL="${LIRAH_CHANNEL:-$(cat "$CHANNEL_FILE" 2>/dev/null || echo stable)}"
 
 # Print the block every launcher starts with: `lirah update` re-runs this install script.
 # Skipped when ./update is a directory, so `lirah update` can still open a folder named update.
@@ -167,13 +171,18 @@ fetch() {
 
 # Get latest release version from GitHub
 get_latest_version() {
-    VERSION=$(fetch "https://api.github.com/repos/$REPO/releases/latest" | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/' || true)
+    # releases/latest skips prereleases; the release list is newest first and includes them
+    LATEST="releases/latest"
+    [ "$CHANNEL" = "dev" ] && LATEST="releases?per_page=1"
+    VERSION=$(fetch "https://api.github.com/repos/$REPO/$LATEST" | grep '"tag_name"' | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/' || true)
     if [ -z "$VERSION" ]; then
         error "Failed to get latest version from GitHub"
     fi
     # Remove 'v' prefix if present for version number
     VERSION_NUM="${VERSION#v}"
-    info "Latest version: $VERSION"
+    # A dev tag (vX.Y.Z-dev) names its installers with the plain X.Y.Z
+    VERSION_NUM="${VERSION_NUM%%-*}"
+    info "Latest version: $VERSION ($CHANNEL channel)"
 }
 
 # Download file with progress
@@ -251,7 +260,8 @@ install_deb() {
     info "Installing DEB package..."
     if command -v apt-get >/dev/null 2>&1; then
         # apt-get (stable CLI) resolves the .deb's runtime deps like libwebkit2gtk-4.1-0
-        $SUDO apt-get install -y "$TMPFILE" || error "Failed to install DEB package"
+        # --allow-downgrades: going from the dev channel back to stable installs an older version
+        $SUDO apt-get install -y --allow-downgrades "$TMPFILE" || error "Failed to install DEB package"
     elif command -v dpkg >/dev/null 2>&1; then
         $SUDO dpkg -i "$TMPFILE" || error "Failed to install DEB package"
     else
@@ -733,6 +743,7 @@ main() {
 
     mkdir -p "$(dirname "$VERSION_FILE")"
     echo "$VERSION" > "$VERSION_FILE"
+    echo "$CHANNEL" > "$CHANNEL_FILE"
 }
 
 # Pick the install method for this distro and architecture

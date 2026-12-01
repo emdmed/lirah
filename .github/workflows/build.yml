@@ -2,9 +2,8 @@
 # Builds native installers for Windows, macOS, and Linux
 #
 # Triggers:
-#   - Push to main branch (builds artifacts only)
-#   - Pull requests to main (builds artifacts only)
 #   - Tags starting with 'v' (creates GitHub Release with installers)
+#     vX.Y.Z is a stable release (from main); vX.Y.Z-dev is a prerelease (from dev)
 #
 # To extend with code signing later:
 #   - Windows: Add TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets
@@ -93,6 +92,8 @@ jobs:
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          # A dev tag (vX.Y.Z-dev) builds as plain X.Y.Z: MSI rejects non-numeric prerelease ids
+          VERSION="${VERSION%%-*}"
           echo "Syncing version to: $VERSION"
           # Update tauri.conf.json version using node (cross-platform)
           node -e "
@@ -220,7 +221,8 @@ jobs:
             curl -fsSL https://raw.githubusercontent.com/emdmed/lirah/main/scripts/install.sh | sh
             ```
           releaseDraft: false
-          prerelease: false
+          # Dev tags (vX.Y.Z-dev) are prereleases, so releases/latest stays on stable
+          prerelease: ${{ contains(github.ref_name, '-') }}
           # Pass platform-specific build arguments
           args: ${{ matrix.tauri_args }}
 
@@ -311,5 +313,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: artifacts/checksums.sha256
+          prerelease: ${{ contains(github.ref_name, '-') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

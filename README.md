@@ -32,7 +32,15 @@ The script picks the latest [release](https://github.com/emdmed/lirah/releases) 
 
 To update later, run `lirah update`. It re-runs the install script and skips the install when you already have the latest release. On Debian and Ubuntu the command comes from a small launcher in `/usr/local/bin` that sits in front of the packaged `/usr/bin/lirah`.
 
-macOS (`.dmg`) and Windows (`.exe`, `.msi`) installers are on the releases page.
+There are two channels. Stable is the default. The dev channel gets changes first, as prereleases, and may break:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/emdmed/lirah/main/scripts/install.sh | LIRAH_CHANNEL=dev bash
+```
+
+`lirah update` stays on the channel you installed from. Run the script with `LIRAH_CHANNEL=stable` to go back.
+
+macOS (`.dmg`) and Windows (`.exe`, `.msi`) installers are on the releases page; dev builds are the ones marked "Pre-release".
 
 **Optional tools:** `bwrap` (bubblewrap) for the sandbox, `lazygit` for Alt+L, `nvim` for Alt+N.
 
