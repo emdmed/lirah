@@ -4,6 +4,12 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-01
+
+### Added
+
+- **Agent view: type to prompt** - Typing a character while the agent view has focus moves to the prompt box and writes it there.
+
 ## [0.56.0] - 2026-12-01
 
 ### Added
@@ -874,6 +880,8 @@ All notable changes to Lirah will be documented in this file.
 - Added `rustpython-parser = "0.4"` for Python code parsing capability
 
 ## [Unreleased]
+
+## [0.57.0] - 2026-12-01
 
 ## [0.1.9] - 2025-01-15
 
