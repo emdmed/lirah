@@ -86,6 +86,7 @@ const GLYPHS = {
   Log: <><path d="M6 3v18M6 6h3M6 12h3M6 18h3M12 6h9M12 12h9M12 18h6" /></>,
   Jobs: <><path d="M3 7h18M3 17h18" /><circle className="b" cx="15" cy="7" r="2.2" /><circle className="b" cx="8" cy="17" r="2.2" /></>,
   Features: <><path d="M12 12L6.8 7.1M12 12l5.5-3.7M12 12l-1.7 5.2" /><circle cx="5" cy="5.5" r="2.4" /><circle cx="19.5" cy="7" r="2.4" /><circle cx="9.5" cy="19.5" r="2.4" /><circle className="b" cx="12" cy="12" r="2.2" /></>,
+  Picture: <><path d="M3 5h18v14H3zM3 16.5l5-3.5 4 2.5 3.5-3 5.5 4" /><circle className="b" cx="8.5" cy="9.5" r="2.2" /></>,
   Price: <><path d="M14.5 8c0-1.7-1.6-3-3.5-3s-3.5 1.3-3.5 3 1.6 2.6 3.5 3.1 3.5 1.7 3.5 3.4-1.6 3-3.5 3-3.5-1.3-3.5-3M11 2.5V5M11 17.5V20" /></>,
 };
 
@@ -114,5 +115,5 @@ const make = (name) => {
 
 export const ICON_NAMES = Object.keys(GLYPHS);
 export const {
-  Refresh, Repeat, Send, Download, Upload, Import, View, Reveal, Pin, Commit, Branch, Worktree, Workspace, Merge, Plan, Filter, Stats, Agent, Undo, Transfer, Play, Stop, Check, Close, Add, Done, Failed, Warning, Compare, Database, Cost, Sort, Link, Table, Search, FindInFile, Settings, Time, Star, Required, Best, Trophy, Quick, Unpin, Expand, Collapse, CollapseAll, HideSidebar, ShowSidebar, Empty, ChevronDown, ChevronRight, ChevronLeft, ChevronUp, ArrowUp, ArrowDown, ParentFolder, Terminal, Copy, Trash, Edit, Clear, Folder, More, RemoveFolder, File, RemoveFile, FileBelow, Files, Archive, Save, Chat, NewChat, Code, TextSize, Command, Attach, Tasks, Log, Jobs, Features, Price
+  Refresh, Repeat, Send, Download, Upload, Import, View, Reveal, Pin, Commit, Branch, Worktree, Workspace, Merge, Plan, Filter, Stats, Agent, Undo, Transfer, Play, Stop, Check, Close, Add, Done, Failed, Warning, Compare, Database, Cost, Sort, Link, Table, Search, FindInFile, Settings, Time, Star, Required, Best, Trophy, Quick, Unpin, Expand, Collapse, CollapseAll, HideSidebar, ShowSidebar, Empty, ChevronDown, ChevronRight, ChevronLeft, ChevronUp, ArrowUp, ArrowDown, ParentFolder, Terminal, Copy, Trash, Edit, Clear, Folder, More, RemoveFolder, File, RemoveFile, FileBelow, Files, Archive, Save, Chat, NewChat, Code, TextSize, Command, Attach, Tasks, Log, Jobs, Features, Picture, Price
 } = Object.fromEntries(ICON_NAMES.map((n) => [n, make(n)]));

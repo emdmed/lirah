@@ -123,6 +123,19 @@ pub async fn get_context_breakdown(session_file: String) -> Result<ContextBreakd
     .await
 }
 
+/// The conversation records appended to a session file since `offset`, and
+/// the offset to pass next time. See `transcript::chat_records`.
+#[tauri::command]
+pub async fn read_transcript(session_file: String, offset: u64) -> Result<(Vec<Value>, u64), String> {
+    crate::ipc::blocking("read_transcript", move || {
+        let path = checked_session_path(&session_file)?;
+        let mut offset = offset;
+        let records = super::transcript::chat_records(&path, &mut offset);
+        Ok((records, offset))
+    })
+    .await
+}
+
 /// Only Claude transcripts under ~/.claude/projects may be read.
 fn checked_session_path(session_file: &str) -> Result<PathBuf, String> {
     let home = crate::util::home_dir().ok_or("Could not get home directory")?;

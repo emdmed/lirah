@@ -748,6 +748,7 @@ const SETTINGS = Object.fromEntries([
   ["agentControl", "agent", "Agent control", true, { guarded: true }],
   ["keepFilesAfterSend", "agent", "Keep context after send", false],
   ["promptBoxOnStart", "agent", "Prompt box on new tabs", false],
+  ["agentView", "agent", "Agent view", false],
   ["showTitleBar", "appearance", "Window controls", true],
   ["zenMode", "appearance", "Zen mode", false],
   ["figures", "appearance", "Figures", "full", { values: ["full", "compact"] }],

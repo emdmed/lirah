@@ -3,16 +3,27 @@ import { useTerminal } from '../hooks/useTerminal';
 import { TerminalSearchBar } from './TerminalSearchBar';
 import { PaneLegend } from './instrument/PaneLegend';
 import { PanelButton } from './instrument/PanelButton';
-import { ChevronLeft } from '@/components/icons';
+import { Lamp } from './instrument/Lamp';
+import { ChevronLeft, Terminal as TerminalIcon } from '@/components/icons';
 import { ClaudeMark } from './ClaudeMark';
 import { tabCliLabel } from '../lib/agentClis';
 import { paneDragAware } from '../lib/paneDrag';
 import { RuntimeMenu } from './RuntimeMenu';
+import { AgentView } from '../features/agent-view/AgentView';
+import { useAgentView } from '../features/agent-view/useAgentView';
 
-export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onReady, onSearchFocus, onToggleGitFilter, onFocusChange, sandboxEnabled, networkIsolation, projectDir, onSandboxFailed, isActive = true, reattachKey = null, cli = 'claude-code', cliRunning = false, master = false, paneIndex = 2, name, plan, onPlanBack, onCliChange, cliAvailability, onToggleSandbox, onToggleNetworkIsolation, compactionEnabled, onToggleCompaction }, ref) => {
+export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onReady, onSearchFocus, onToggleGitFilter, onFocusChange, sandboxEnabled, networkIsolation, projectDir, onSandboxFailed, isActive = true, reattachKey = null, cli = 'claude-code', cliRunning = false, master = false, paneIndex = 2, name, plan, onPlanBack, onCliChange, cliAvailability, onToggleSandbox, onToggleNetworkIsolation, compactionEnabled, onToggleCompaction, onAgentViewChange, tokenUsageStore }, ref) => {
   const terminalRef = useRef(null);
   const { handleResize, sessionId, reattached, isReady, isFocused, sandboxFailed, searchAddon, searchOpen, searchDecorations, closeSearch } =
     useTerminal(terminalRef, theme, ref, onSearchFocus, onToggleGitFilter, onFocusChange, sandboxEnabled, networkIsolation, projectDir, null, false, isActive, reattachKey);
+
+  // Claude's conversation as rows, covering the terminal it runs in.
+  const agentView = useAgentView({ sessionId, cli, running: cliRunning, visible: isActive, hostRef: terminalRef });
+  const agentViewOn = agentView.on;
+  const agentViewShown = agentView.shown;
+  useEffect(() => {
+    if (agentViewOn) onAgentViewChange?.(agentViewShown);
+  }, [agentViewOn, agentViewShown, onAgentViewChange]);
 
   // Notify parent when session is ready
   useEffect(() => {
@@ -119,23 +130,43 @@ export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onRe
           </span>
         ) : ([plan ? 'plan terminal' : null, cli === 'claude-code' ? 'claude' : null, project].filter(Boolean).join(' · ') || undefined)}
         lit={isFocused}
-        trailing={onPlanBack && (
-          <PanelButton icon={ChevronLeft} onClick={onPlanBack} title="Back to this tab's own terminal; the plan's keeps running">
-            tab terminal
-          </PanelButton>
+        trailing={(onPlanBack || (agentViewOn && cliRunning)) && (
+          <>
+            {agentViewOn && cliRunning && (
+              <PanelButton icon={TerminalIcon} latched={agentView.forcedTerminal} onClick={agentView.toggle} title="Show the agent's own terminal instead of the agent view (Alt+G); the next prompt brings the view back">
+                terminal
+              </PanelButton>
+            )}
+            {onPlanBack && (
+              <PanelButton icon={ChevronLeft} onClick={onPlanBack} title="Back to this tab's own terminal; the plan's keeps running">
+                tab terminal
+              </PanelButton>
+            )}
+          </>
         )}
       />
+      {agentView.handoff && (
+        <div className="flex items-center gap-2.5 border-b border-border px-[14px] py-1.5 text-[11px] text-[var(--ins-legend)]" role="status">
+          <Lamp state="on" />
+          <span><span className="ins-name text-[15px] text-foreground">Claude</span> needs an answer in its terminal. Answer here; the view comes back by itself.</span>
+        </div>
+      )}
       {/* The screen carries the inset; the ref div stays unpadded so FitAddon
           measures exactly the cell area. */}
       <div className="ins-glass relative" style={{ width: '100%', flex: 1, minHeight: 0, padding: '10px 14px', overflow: 'hidden' }}>
         <div
           ref={terminalRef}
+          // Covered by the agent view: keys and focus must not reach a TUI nobody sees.
+          inert={agentViewShown || undefined}
           style={{
             width: '100%',
             height: '100%',
             overflow: 'hidden',
           }}
         />
+        {agentViewShown && (
+          <AgentView items={agentView.items} working={agentView.working} color={theme?.foreground} project={projectDir?.split(/[\\/]/).filter(Boolean).pop()} sessionFile={agentView.sessionFile} tokenUsageStore={tokenUsageStore} onInterrupt={agentView.interrupt} />
+        )}
         {searchOpen && <TerminalSearchBar searchAddon={searchAddon} decorations={searchDecorations} onClose={closeSearch} />}
       </div>
     </div>

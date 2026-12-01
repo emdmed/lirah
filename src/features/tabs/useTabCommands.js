@@ -138,6 +138,7 @@ export function useTabCommands({
 
       // Files & panes
       { id: 'plan-mode', hint: 'planning mode: terminal on the left, draft and plan on the right', options: ['on', 'off'], run: (arg) => setPlanningMode(tabId, onOff(arg, isPlanningMode(tabId))) },
+      { id: 'agent-view', hint: 'Claude\'s conversation as rows over its terminal', options: ['on', 'off'], run: (arg) => setSetting('agentView', onOff(arg, getSettings().agentView)) },
       { id: 'zen', hint: 'zen mode: only the terminal', options: ['on', 'off'], run: (arg) => setSetting('zenMode', onOff(arg, getSettings().zenMode)) },
       // `:column 1|2|3|off [tab]`: the named tab (default this one) into that Zen column, or off screen.
       { id: 'column', aliases: ['col'], hint: 'zen columns: put a tab (default this one) in column 1-3, or off screen', options: ['1', '2', '3', 'off'], run: (line) => {

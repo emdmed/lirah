@@ -18,7 +18,9 @@ use std::time::{Duration, Instant};
 use tauri::AppHandle;
 
 /// Fixed loopback port (dynamic range) shared with the `hooks.json` builder.
-pub const HOOK_PORT: u16 = 49731;
+/// A dev build has its own, so it gets its tabs' events while an installed
+/// Lirah runs beside it.
+pub const HOOK_PORT: u16 = if cfg!(debug_assertions) { 49732 } else { 49731 };
 pub const TOKEN_ENV: &str = "LIRAH_HOOK_TOKEN";
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 /// A whole request (headers and body) must arrive within this, so a client

@@ -268,7 +268,9 @@ export const ProjectTab = memo(function ProjectTab({ projectPath, customLabel, l
       perfTabSwitchStep('frame-start');
       timer = setTimeout(() => {
         perfTabSwitchStep('shown-painted');
-        pane.querySelector('[data-pane="2"] .xterm-helper-textarea')?.focus({ preventScroll: true });
+        // Under the agent view the terminal takes no keys; the prompt box is the input.
+        const target = pane.querySelector('[data-agent-view]') ? '[data-pane="3"] textarea' : '[data-pane="2"] .xterm-helper-textarea';
+        pane.querySelector(target)?.focus({ preventScroll: true });
         perfTabSwitchStep('focused');
       }, 0);
     });
@@ -343,6 +345,16 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
   const handleSessionReady = useCallback((id, { reattached = false } = {}) => {
     freshShellRef.current = reattached ? null : id;
     setTerminalSessionId(id);
+  }, []);
+
+  // The agent view covers the terminal: prompts go through the prompt box.
+  // When the terminal comes back it is because the TUI wants an answer.
+  const activeRef = useRef(isActive);
+  activeRef.current = isActive;
+  const handleAgentViewChange = useCallback((shown) => {
+    if (shown) setTextareaVisible(true);
+    if (!activeRef.current) return;
+    requestAnimationFrame(() => (shown ? textareaRef.current : terminalRef.current)?.focus?.());
   }, []);
 
   // Domain hooks
@@ -1305,6 +1317,8 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
           onToggleNetworkIsolation={toggleNetwork}
           compactionEnabled={compaction.compactionEnabled}
           onToggleCompaction={!textareaVisible && compaction.compactionAvailable && settings.selectedCli === 'claude-code' ? compaction.toggleCompaction : undefined}
+          onAgentViewChange={handleAgentViewChange}
+          tokenUsageStore={tokenUsageStore}
           master={master}
           plan={planHost ? tabDisplayName({ customLabel, label, projectPath }, bookmarks) : undefined}
           onPlanBack={planHost ? planBack : undefined}

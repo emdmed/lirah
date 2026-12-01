@@ -206,6 +206,7 @@ pub fn run(initial_path: Option<String>) {
             claude::tokens::get_project_stats,
             claude::tokens::get_all_projects_stats,
             claude::context::get_context_breakdown,
+            claude::context::read_transcript,
             agent_hooks::install_base_plugin,
             user_plugins::install_user_plugin,
             agent_hooks::set_opencode_agent_plugin,

@@ -136,7 +136,9 @@ fn prompt_context_dir() -> Option<PathBuf> {
 }
 
 fn claude_plugin_dir() -> Option<PathBuf> {
-    crate::util::lirah_dir().map(|d| d.join("claude-plugin"))
+    // hooks.json carries the hook port, which differs in a dev build (see HOOK_PORT).
+    let name = if cfg!(debug_assertions) { "claude-plugin-dev" } else { "claude-plugin" };
+    crate::util::lirah_dir().map(|d| d.join(name))
 }
 
 fn cli_bin_dir() -> Option<PathBuf> {

@@ -56,6 +56,8 @@ export const SETTINGS_DEFAULTS = {
   scrollback: 10000,
   // New tabs open the full prompt box instead of the one-line context status.
   promptBoxOnStart: false,
+  // Claude Code's conversation as rows over its terminal (features/agent-view).
+  agentView: false,
   // Per tab, seeded: whether the prompt's context list is open.
   contextChipsOpen: true,
   // The right sidebar: its dragged width (0 until dragged) and half-window mode.

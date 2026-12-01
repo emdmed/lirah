@@ -82,6 +82,7 @@ export function SettingsDialog({
   const [agentStateHook, setAgentStateHook] = useSetting('agentStateHook');
   const [compactionHook, setCompactionHook] = useSetting('compactionHook');
   const [promptBoxOnStart, setPromptBoxOnStart] = useSetting('promptBoxOnStart');
+  const [agentView, setAgentView] = useSetting('agentView');
   const [agentControl, setAgentControl] = useSetting('agentControl');
   const [agentVoice, setAgentVoice] = useSetting('agentVoice');
   const [codeComments, setCodeComments] = useSetting('codeComments');
@@ -248,9 +249,10 @@ export function SettingsDialog({
                     <ToggleRow row={ROW['launch-on-switch']} value={launchOnTabSwitch} onChange={setLaunchOnTabSwitch} disabled={!autoLaunchCli} />
                     <StartupRow projectPath={projectPath} workspaceId={workspaceId} />
                   </Group>
-                  <Group label="Prompt" sectionId="agent" rows={['keep-context', 'prompt-box']}>
+                  <Group label="Prompt" sectionId="agent" rows={['keep-context', 'prompt-box', 'agent-view']}>
                     <ToggleRow row={ROW['keep-context']} value={keepFilesAfterSend} onChange={setKeepFilesAfterSend} />
                     <ToggleRow row={ROW['prompt-box']} value={promptBoxOnStart} onChange={setPromptBoxOnStart} />
+                    <ToggleRow row={ROW['agent-view']} value={agentView} onChange={setAgentView} />
                   </Group>
                   <Group label="Tasks" sectionId="agent" rows={['plan-contexts', 'task-format']}>
                     <PlanContextsRow />

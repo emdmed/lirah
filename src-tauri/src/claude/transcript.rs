@@ -6,6 +6,8 @@ use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
+use serde_json::Value;
+
 /// How much of a transcript's tail last_assistant_text reads.
 const TRANSCRIPT_TAIL: u64 = 512 * 1024;
 
@@ -49,8 +51,57 @@ pub fn read_lines_from(path: &Path, offset: &mut u64) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// The text of the newest assistant message in a Claude Code transcript, from
-/// its tail only; None when there is no text there.
+/// The conversation records appended to a Claude Code transcript since
+/// `*offset`, cut down to what the agent view draws: `user`, `assistant` and
+/// compaction-boundary records, as `{type, subtype, timestamp, isMeta,
+/// isSidechain, isCompactSummary, content}`. Request logs, file snapshots, thinking
+/// signatures and image bytes (most of the file) stay behind.
+pub fn chat_records(path: &Path, offset: &mut u64) -> Vec<Value> {
+    read_lines_from(path, offset)
+        .iter()
+        .filter_map(|line| serde_json::from_slice::<Value>(line).ok())
+        .filter_map(chat_record)
+        .collect()
+}
+
+fn chat_record(mut entry: Value) -> Option<Value> {
+    let kind = entry.get("type")?.as_str()?.to_string();
+    let subtype = entry.get("subtype").and_then(Value::as_str).map(String::from);
+    match kind.as_str() {
+        "user" | "assistant" => {}
+        "system" if subtype.as_deref() == Some("compact_boundary") => {}
+        _ => return None,
+    }
+    let mut content = entry.pointer_mut("/message/content").map(Value::take).unwrap_or(Value::Null);
+    strip_heavy(&mut content);
+    let flag = |key: &str| entry.get(key).and_then(Value::as_bool).unwrap_or(false);
+    Some(serde_json::json!({
+        "type": kind,
+        "subtype": subtype,
+        "timestamp": entry.get("timestamp"),
+        "isMeta": flag("isMeta"),
+        "isSidechain": flag("isSidechain"),
+        "isCompactSummary": flag("isCompactSummary"),
+        "content": content,
+    }))
+}
+
+/// Drop thinking signatures and image bytes from content blocks, including
+/// the blocks nested in a tool result.
+fn strip_heavy(content: &mut Value) {
+    let Some(blocks) = content.as_array_mut() else { return };
+    for block in blocks {
+        let Some(fields) = block.as_object_mut() else { continue };
+        fields.remove("signature");
+        if let Some(source) = fields.get_mut("source").and_then(Value::as_object_mut) {
+            source.remove("data");
+        }
+        if let Some(nested) = fields.get_mut("content") {
+            strip_heavy(nested);
+        }
+    }
+}
+
 /// The last `TRANSCRIPT_TAIL` bytes of a transcript. It can start mid-line;
 /// that first line won't parse as JSON and callers skip it.
 fn read_tail(path: &Path) -> Result<String, String> {
@@ -134,6 +185,33 @@ mod tests {
             r#"{"type":"last-prompt","lastPrompt":"x"}"#,
         ]);
         assert_eq!(last_interrupt_at(&path).unwrap().as_deref(), Some("2026-11-08T10:00:05.000Z"));
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn chat_records_keep_the_conversation_and_drop_the_weight() {
+        let path = transcript("chat", &[
+            r#"{"type":"api-request","body":"big"}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"","signature":"abc"}]}}"#,
+            r#"{"type":"user","toolUseResult":{"originalFile":"big"},"message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[{"type":"image","source":{"type":"base64","data":"AAAA"}}]}]}}"#,
+            r#"{"type":"system","subtype":"turn_duration"}"#,
+            r#"{"type":"system","subtype":"compact_boundary"}"#,
+            r#"{"type":"user","isMeta":true,"timestamp":"2026-11-08T10:00:00.000Z","message":{"content":"hi"}}"#,
+        ]);
+        let mut offset = 0;
+        let records = chat_records(&path, &mut offset);
+        assert_eq!(records.len(), 4);
+        let all = serde_json::to_string(&records).unwrap();
+        assert!(!all.contains("abc") && !all.contains("AAAA") && !all.contains("originalFile"));
+        assert_eq!(records[1]["content"][0]["tool_use_id"], "t1");
+        assert_eq!(records[2]["subtype"], "compact_boundary");
+        assert_eq!(records[3]["isMeta"], true);
+        assert_eq!(records[3]["content"], "hi");
+        assert_eq!(records[3]["timestamp"], "2026-11-08T10:00:00.000Z");
+        // Nothing new: the offset holds and no record comes back.
+        let end = offset;
+        assert!(chat_records(&path, &mut offset).is_empty());
+        assert_eq!(offset, end);
         let _ = std::fs::remove_file(path);
     }
 

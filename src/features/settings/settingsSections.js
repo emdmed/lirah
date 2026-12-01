@@ -77,6 +77,12 @@ export const SETTINGS_ROWS = [
     words: 'prompt box textarea attached context status composer terminal type',
   },
   {
+    id: 'agent-view', section: 'agent', kind: 'toggle', key: 'agentView',
+    label: 'Agent view',
+    hint: 'Claude Code\'s prompts, replies and tool calls as rows over its terminal. The terminal comes back for permission prompts and questions, and with Alt+G.',
+    words: 'agent view chat messages conversation transcript native terminal hide tool calls diff',
+  },
+  {
     id: 'plan-contexts', section: 'agent', kind: 'custom', label: 'Plan contexts',
     words: 'plan contexts tasks backlog skill grill instructions prompt planning',
   },

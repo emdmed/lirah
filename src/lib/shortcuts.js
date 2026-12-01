@@ -66,6 +66,7 @@ export const SHORTCUTS = [
 
   // Agent & CLI
   { id: 'cli', keys: ['Ctrl', 'K'], description: 'Launch CLI / Tree View', category: 'Agent & CLI', hint: { bar: 'ctrl', label: 'cli' }, paletteCommand: 'launch', match: (e) => e.ctrlKey && e.key === 'k' },
+  { id: 'agent-view', keys: ['Alt', 'G'], description: 'Agent View / Terminal', category: 'Agent & CLI', note: 'with the agent view setting on; the next prompt brings the view back', match: (e) => alt(e) && !e.shiftKey && e.code === 'KeyG' },
   { id: 'clear-context', keys: ['Ctrl', 'Shift', 'L'], description: 'Clear CLI Context', category: 'Agent & CLI', hint: { bar: 'ctrl+shift', label: 'clear ctx' }, paletteCommand: 'clear', match: (e) => e.ctrlKey && e.shiftKey && e.key === 'L' },
 
   // Files & search
