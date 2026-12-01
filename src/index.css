@@ -2647,6 +2647,14 @@ body {
   .ins-pane-header > .ins-pane-name ~ .ins-pane-legend-note { min-width: 0; overflow: hidden; white-space: nowrap; }
   /* Nothing under the row: its rule would double the frame line. */
   .tui-pane[data-empty] > .ins-pane-header { border-bottom-color: transparent; }
+  /* A pane's name carries the same ink run on the header's rule as a chosen section. */
+  .tui-pane:not([data-empty]) > .ins-pane-header > .ins-pane-name {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    padding-inline: 6px;
+    box-shadow: 0 1px 0 0 var(--color-foreground);
+  }
   /* A count belongs to its word: small, raised against it. */
   .ins-pane-sections .ins-tab-count { align-self: center; margin-bottom: 6px; font: 400 10px/1 var(--font-legend); }
   /* Narrow pane (fitSections): sections give up their name for their icon one

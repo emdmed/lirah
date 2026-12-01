@@ -83,9 +83,10 @@ export const LaunchAgentPrompt = memo(function LaunchAgentPrompt({
 
   // The startup orrery, settled: the unlit mark with the agent's seat on its
   // orbit empty. Hovering the launch key warms the empty seat.
+  // top: under the terminal's header row (7px frame + 34px), which holds the agent menu.
   return (
     <div
-      className="ins-agent-plate absolute inset-x-0 bottom-0 top-[14px] z-10 flex flex-col items-center justify-center gap-3 overflow-hidden p-6"
+      className="ins-agent-plate absolute inset-x-0 bottom-0 top-[41px] z-10 flex flex-col items-center justify-center gap-3 overflow-hidden p-6"
       style={{ backgroundColor: 'var(--ins-gutter)' }}
       role="region"
       aria-label={`No agent running in ${name}`}

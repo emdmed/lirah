@@ -73,7 +73,7 @@ export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onRe
       data-title="[2] terminal"
       data-legend
       data-plan={plan ? '' : undefined}
-      className={`tui-pane tui-pane-screen terminal-wrapper ${isFocused
+      className={`tui-pane tui-pane-screen terminal-wrapper flex flex-col ${isFocused
         ? 'terminal-live'
         : ''
         }`}
@@ -87,6 +87,7 @@ export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onRe
       }}
     >
       <PaneLegend
+        header
         index={paneIndex}
         title={master ? 'Workspace terminal'
           // The plan's name is the identity here, so it takes the name slot; the kind drops to the note.
@@ -126,7 +127,7 @@ export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onRe
       />
       {/* The screen carries the inset; the ref div stays unpadded so FitAddon
           measures exactly the cell area. */}
-      <div className="ins-glass relative" style={{ width: '100%', height: '100%', padding: '10px 14px', overflow: 'hidden' }}>
+      <div className="ins-glass relative" style={{ width: '100%', flex: 1, minHeight: 0, padding: '10px 14px', overflow: 'hidden' }}>
         <div
           ref={terminalRef}
           style={{
