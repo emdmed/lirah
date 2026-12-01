@@ -67,14 +67,14 @@ export const SETTINGS_ROWS = [
   },
   {
     id: 'keep-context', section: 'agent', kind: 'toggle', key: 'keepFilesAfterSend',
-    label: 'Keep context after send', hint: 'Attached files, elements and linked repos stay for the next prompt.',
-    words: 'keep context after send files elements repos',
+    label: 'Keep attached items after send', hint: 'Attached files, elements and linked repos stay for the next prompt.',
+    words: 'keep attached context after send files elements repos',
   },
   {
     id: 'prompt-box', section: 'agent', kind: 'toggle', key: 'promptBoxOnStart',
     label: 'Prompt box on new tabs',
-    hint: 'Off: tabs show a one-line context status and you type prompts in the terminal; Claude Code gets the selected context through Lirah\'s hook.',
-    words: 'prompt box textarea context status composer terminal type',
+    hint: 'Off: tabs show the one-row Attached pane and you type prompts in the terminal; Claude Code gets what is attached through Lirah\'s hook.',
+    words: 'prompt box textarea attached context status composer terminal type',
   },
   {
     id: 'plan-contexts', section: 'agent', kind: 'custom', label: 'Plan contexts',

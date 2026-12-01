@@ -19,10 +19,8 @@ const SECTION_JOIN = 2;
  * `base.text.length + join + text.length`: O(1) per keystroke, no string is
  * built. Files go out as paths plus digests, so their size here is what is
  * really sent; the contents the agent reads afterwards are not counted.
- * `well` draws it as a context well's total: the big number over "tokens"
- * (the cost stays in the tooltip).
  */
-export function TokenCostEstimate({ promptBase, textareaContent, projectPath, well = false }) {
+export function TokenCostEstimate({ promptBase, textareaContent, projectPath }) {
   const { checkBudgetStatus, getBudget, currentUsage } = useTokenBudget();
 
   // Per-section breakdown for the tooltip: depends on the context only.
@@ -62,14 +60,6 @@ export function TokenCostEstimate({ promptBase, textareaContent, projectPath, we
   return (
     <Tooltip delayDuration={600}>
       <TooltipTrigger asChild>
-        {well ? (
-          <span className="flex flex-col items-end gap-1 cursor-default">
-            <span className="text-[22px] font-medium leading-none tabular-nums text-foreground" style={{ fontFamily: 'var(--font-legend)', ...valueStyle }}>
-              ~{estimate.toLocaleString()}
-            </span>
-            <span className="font-mono text-[11px] leading-none uppercase tracking-[var(--legend-tracking)] text-[var(--ins-faint)]">tokens</span>
-          </span>
-        ) : (
         <span className="inline-flex items-baseline gap-1.5 font-mono cursor-default">
           <span className="tube tube-change" style={valueStyle}>
             ~{estimate.toLocaleString()}
@@ -79,7 +69,6 @@ export function TokenCostEstimate({ promptBase, textareaContent, projectPath, we
             {cost < 0.01 ? '<$0.01' : `$${cost.toFixed(2)}`}
           </span>
         </span>
-        )}
       </TooltipTrigger>
       <TooltipContent side="top" className="w-[396px] max-w-none py-2 text-xs font-mono">
         {/* Figures: FIG.24 draws the payload as a dimension chain; the

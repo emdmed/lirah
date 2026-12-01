@@ -1226,20 +1226,11 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
           </TabBarStatusSlot>
           <TabBarStatusSlot>
           <StatusBar
-            viewMode={viewMode}
             currentPath={currentPath}
             sessionId={terminalSessionId}
             branchName={branchName}
             onToggleHelp={toggleHelp}
-            selectedCli={settings.selectedCli}
-            onCliChange={settings.setSelectedCli}
-            cliAvailability={cliAvailability}
             showTitleBar={settings.showTitleBar}
-            sandboxEnabled={settings.sandboxEnabled}
-            sandboxFailed={settings.sandboxFailed}
-            networkIsolation={settings.networkIsolation}
-            onToggleNetworkIsolation={toggleNetwork}
-            secondaryTerminalFocused={secondary.secondaryFocused}
             onOpenDashboard={openDashboard}
             onOpenContextDetails={openContextDetails}
             changelogStatus={changelogStatus}
@@ -1248,11 +1239,8 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
             autoCommitStage={autoCommit.hidden ? autoCommit.stage : 'idle'}
             onShowAutoCommit={autoCommit.show}
             onAutoMerge={handleAutoMerge}
-            onToggleSandbox={toggleSandbox}
             onClearContext={handleClearContext}
             onCompactContext={handleCompactContext}
-            compactionEnabled={compaction.compactionEnabled}
-            onToggleCompaction={!textareaVisible && compaction.compactionAvailable && settings.selectedCli === 'claude-code' ? compaction.toggleCompaction : undefined}
             availableUpdate={availableUpdate}
           />
           </TabBarStatusSlot>
@@ -1311,6 +1299,12 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
           reattachKey={tabId}
           cli={settings.selectedCli}
           cliRunning={cliRunning === tabCliProcess(settings.selectedCli)}
+          onCliChange={settings.setSelectedCli}
+          cliAvailability={cliAvailability}
+          onToggleSandbox={toggleSandbox}
+          onToggleNetworkIsolation={toggleNetwork}
+          compactionEnabled={compaction.compactionEnabled}
+          onToggleCompaction={!textareaVisible && compaction.compactionAvailable && settings.selectedCli === 'claude-code' ? compaction.toggleCompaction : undefined}
           master={master}
           plan={planHost ? tabDisplayName({ customLabel, label, projectPath }, bookmarks) : undefined}
           onPlanBack={planHost ? planBack : undefined}

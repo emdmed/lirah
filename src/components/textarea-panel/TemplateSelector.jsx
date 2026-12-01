@@ -28,28 +28,9 @@ export function TemplateSelector({
   onOpenChange,   // Callback to change open state
   // Off where the selected template is already shown (the context pane's chips).
   showSelectedBadge = true,
+  trigger,        // Replaces the default `instructions ⌄` button
 }) {
   const { templates } = usePromptTemplates();
-
-  // Handle number key presses when dropdown is open
-  useEffect(() => {
-    if (!open) return;
-
-    const handleKeyDown = (e) => {
-      const num = parseInt(e.key, 10);
-      if (num >= 1 && num <= 9) {
-        const index = num - 1;
-        if (index < templates.length) {
-          e.preventDefault();
-          onSelectTemplate(templates[index].id);
-          onOpenChange?.(false);
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, templates.length, onSelectTemplate, onOpenChange]);
 
   const selectedTemplate = templates.find(t => t.id === selectedTemplateId);
 
@@ -78,7 +59,7 @@ export function TemplateSelector({
       )}
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger asChild>
-          <Button
+          {trigger ?? <Button
             variant="ghost"
             size="panel"
             data-lit={activeParts.length > 0 || undefined}
@@ -87,51 +68,75 @@ export function TemplateSelector({
           >
             <span>instructions</span>
             <ChevronDown size={12} />
-          </Button>
+          </Button>}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="top" className="w-60 text-xs">
-          <DropdownMenuLabel>templates · all projects</DropdownMenuLabel>
-          {templates.length === 0 ? (
-            <DropdownMenuItem disabled className="pl-3 data-[disabled]:opacity-100">
-              <EmptyPlate className="p-0" title="No templates yet" />
-            </DropdownMenuItem>
-          ) : (
-            <>
-              <DropdownMenuItem
-                onClick={() => onSelectTemplate(null)}
-                className="flex items-center justify-between text-[11px] py-1.5 pl-3"
-              >
-                <span className="text-muted-foreground">No template</span>
-                {!selectedTemplateId && <Lamp state="on" label="Selected" />}
-              </DropdownMenuItem>
-              {templates.map((template, index) => (
-                <DropdownMenuItem
-                  key={template.id}
-                  onClick={() => onSelectTemplate(template.id)}
-                  className={`flex items-center justify-between text-[11px] py-1.5 pl-3 ${selectedTemplateId === template.id ? 'ins-row-selected' : ''
-                    }`}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    {index < 9 ? (
-                      <Keycap size="sm">{index + 1}</Keycap>
-                    ) : (
-                      <span className="w-3.5 shrink-0" aria-hidden="true" />
-                    )}
-                    <span className="truncate pr-2">{template.title}</span>
-                  </span>
-                  {selectedTemplateId === template.id && <Lamp state="on" label="Selected" />}
-                </DropdownMenuItem>
-              ))}
-            </>
-          )}
-          <DropdownMenuItem
-            onClick={onManageTemplates}
-            className="text-[11px] py-1.5 pl-3"
-          >
-            Manage templates…
-          </DropdownMenuItem>
+          <TemplateMenuItems templates={templates} selectedTemplateId={selectedTemplateId} onSelectTemplate={onSelectTemplate} onManageTemplates={onManageTemplates} onClose={() => onOpenChange?.(false)} />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  );
+}
+
+// The menu's rows, for any menu that holds the templates (the selector above,
+// the context pane's folded add menu).
+export function TemplateMenuItems({ templates, selectedTemplateId, onSelectTemplate, onManageTemplates, onClose }) {
+  // 1-9 pick a template while these rows are on screen.
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const num = parseInt(e.key, 10);
+      if (num >= 1 && num <= 9 && num - 1 < templates.length) {
+        e.preventDefault();
+        onSelectTemplate(templates[num - 1].id);
+        onClose?.();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [templates, onSelectTemplate, onClose]);
+
+  return (
+    <>
+      <DropdownMenuLabel>templates · all projects</DropdownMenuLabel>
+      {templates.length === 0 ? (
+        <DropdownMenuItem disabled className="pl-3 data-[disabled]:opacity-100">
+          <EmptyPlate className="p-0" title="No templates yet" />
+        </DropdownMenuItem>
+      ) : (
+        <>
+          <DropdownMenuItem
+            onClick={() => onSelectTemplate(null)}
+            className="flex items-center justify-between text-[11px] py-1.5 pl-3"
+          >
+            <span className="text-muted-foreground">No template</span>
+            {!selectedTemplateId && <Lamp state="on" label="Selected" />}
+          </DropdownMenuItem>
+          {templates.map((template, index) => (
+            <DropdownMenuItem
+              key={template.id}
+              onClick={() => onSelectTemplate(template.id)}
+              className={`flex items-center justify-between text-[11px] py-1.5 pl-3 ${selectedTemplateId === template.id ? 'ins-row-selected' : ''
+                }`}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {index < 9 ? (
+                  <Keycap size="sm">{index + 1}</Keycap>
+                ) : (
+                  <span className="w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span className="truncate pr-2">{template.title}</span>
+              </span>
+              {selectedTemplateId === template.id && <Lamp state="on" label="Selected" />}
+            </DropdownMenuItem>
+          ))}
+        </>
+      )}
+      <DropdownMenuItem
+        onClick={onManageTemplates}
+        className="text-[11px] py-1.5 pl-3"
+      >
+        Manage templates…
+      </DropdownMenuItem>
+    </>
   );
 }

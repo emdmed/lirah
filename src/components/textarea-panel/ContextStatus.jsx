@@ -1,16 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, memo } from "react";
+import { forwardRef, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, memo } from "react";
 import { cn } from "@/lib/utils";
 import { TokenCostEstimate } from "../../features/token-budget/TokenCostEstimate";
 import { basename } from "../../utils/pathUtils";
 import { ProjectToolbar } from "./ProjectToolbar";
-import { PromptToolbar } from "./PromptToolbar";
+import { TemplateSelector, TemplateMenuItems } from "./TemplateSelector";
 import { ContextChips } from "./ContextChips";
 import { ModeSegment, InputModeSwitch } from "./ModeSegment";
 import { MODE_TOKENS, FILE_STATE_LABELS, FILE_STATE_ORDER } from "./FileStateSelector";
 import { PaneLegend } from "../instrument/PaneLegend";
-import { KeyChord } from "../instrument/Keycap";
-import { Lamp } from "../instrument/Lamp";
-import { FrameHints } from "../instrument/FrameHints";
 import { Fig32FilesByIntent } from "./Fig32FilesByIntent";
 import { Fig36FeatureFiles } from "../../features/feature-map/Fig36FeatureFiles";
 import { focusPane, findVisiblePane } from "../../hooks/usePaneShortcuts";
@@ -23,6 +20,13 @@ import { matchFeatures } from "../../features/feature-map/matchFeatures";
 import { pinFeature, unpinFeature, useTabFeatures } from "../../features/feature-map/useTabFeatures";
 import { getTypedLine, subscribeTypedLine } from "../../features/tabs/typedLine";
 import { buttonVariants } from '@/components/ui/button';
+import { ChevronDown } from "@/components/icons";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut,
+  DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
+import { FileGroupsMenuItems } from "../../features/file-groups";
+import { usePromptTemplates } from "../../features/templates";
 
 const NO_REPOS = [];
 const NO_FILES = new Set();
@@ -32,42 +36,46 @@ const NO_PROMPT = '';
 // while the files pane (which lists them all) is open.
 const FILE_NAME_LIMIT = 8;
 const TYPING = 'input, textarea, select, [contenteditable="true"]';
-// Empty manifest: the pane folds to one line of quiet links, each jumping to
-// the pane that fills its kind of context, in pane order.
+// Narrower than this the adders fold into one `+ add` menu (zen columns).
+const FOLD_WIDTH = 700;
+// The jumps among the adders: each goes to the pane that fills its kind of
+// context, in pane order. Their keys are in the tooltips.
 const GHOSTS = [
-  { row: 'files', label: 'files', keys: ['alt', '1'], shortcut: 'Alt+1', pane: 1, title: 'Pick files in the files pane' },
-  { row: 'repos', label: 'repos', keys: ['alt', '4'], shortcut: 'Alt+4', pane: 4, title: "Link another tab's repo from the workspace pane" },
-  { row: 'features', label: 'feature', keys: ['alt', '5'], shortcut: 'Alt+5', title: 'Pin a feature from the feature map' },
+  { row: 'files', label: 'files', shortcut: 'Alt+1', pane: 1, title: 'Pick files in the files pane' },
+  { row: 'repos', label: 'repos', shortcut: 'Alt+4', pane: 4, title: "Link another tab's repo from the workspace pane" },
+  { row: 'features', label: 'feature', shortcut: 'Alt+5', title: 'Pin a feature from the feature map' },
 ];
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const GHOST = "inline-flex items-center gap-1.5 h-5 shrink-0 font-mono text-[11px] leading-none text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:text-foreground";
 
+// One adder: `+ word`. A real button, so it can also be a menu's trigger.
+const Ghost = forwardRef(function Ghost({ children, ...props }, ref) {
+  return (
+    <button ref={ref} type="button" {...props} className={`group/ghost ${GHOST}`}>
+      <span className="text-faint group-hover/ghost:text-foreground group-focus-visible/ghost:text-foreground" aria-hidden>+</span>
+      <span className="inline-flex items-center gap-1">{children}</span>
+    </button>
+  );
+});
+
 /**
- * The prompt pane without the prompt: a manifest of what Lirah appends to the
- * next prompt typed in the terminal, one labelled row per kind of context.
+ * The prompt pane without the prompt: what Lirah attaches to the next prompt
+ * typed in the terminal. One header row, the same as the side panes', then the
+ * attached things as one run of chips.
  *
- *   [3] CONTEXT  sends with your next prompt ✦ ───── terminal|prompt box
+ *   3 Attached ● 4 items ~2,412 tok  peek ····· + files + repos + instructions + saved set  terminal|prompt box
+ *   [app.jsx edit ×] [README.md read ×] [fn parse ×] [api ×] [Bugfix ×]
  *
- *     FILES          [EDIT app.jsx ×] [READ README.md ×]
- *     CODE           [fn parse ×]
- *     REPOS          [repo api ×]
- *     INSTRUCTIONS   [template Bugfix ×]
- *   ─────────────────────────────────────────────────────────────────────────
- *     instructions ▾  saved sets ▾  ✦  keep  peek  insert
- *   ─ i insert ✦ p peek ✦ k keep ──────────────────────────────────────────
+ * Empty, the pane is the header row alone. Filled, a floor of one chip row
+ * and a ceiling of three keep its height steady while things come and go, so
+ * the terminal above doesn't resize (and its CLI repaint) each time.
  *
- * The rows sit in a well; on its right, behind a hairline, the token total
- * of what gets appended (hover for the breakdown and cost).
+ * More than FILE_NAME_LIMIT files fold to a tally while the files pane shows
+ * them. Alt+3 lands on the chips; there i / p / k insert, peek and keep.
+ * In a narrow pane the adders fold into one `+ add` menu.
  *
- * Files are listed by name; more than FILE_NAME_LIMIT fold to a tally while
- * the files pane shows them. Alt+3 lands on the manifest; there i / p / k
- * insert, peek and keep, as the bottom line says.
- *
- * The manifest keeps a stable height for the common cases, so the terminal
- * above doesn't resize (and its CLI repaint) every time a row comes or goes.
- *
- * Delivery is the legend's status: Lirah's Claude Code hook attaches the
- * context on submit, then the manifest says what went, for a moment.
+ * Delivery is the header's status: Lirah's Claude Code hook attaches the
+ * context on submit, then the status says what went, for a moment.
  * Without the hook (other CLIs, hook off) an `insert` key types it instead.
  */
 export const ContextStatus = memo(function ContextStatus({
@@ -147,8 +155,6 @@ export const ContextStatus = memo(function ContextStatus({
   })), [pinnedFeatures, tabId]);
   // What goes: every pinned file, plus the hook's matches (matchFeatures caps those).
   const featureCount = pinnedFeatures.length + matched.length;
-  const featureFiles = pinnedFeatures.reduce((n, f) => n + f.files.length, 0)
-    + matched.reduce((n, m) => n + m.files.length, 0);
 
   // Alt+5 opens the picker in the tab on screen. Capture, so xterm can't take it.
   useEffect(() => {
@@ -184,21 +190,39 @@ export const ContextStatus = memo(function ContextStatus({
     return out;
   }, [selectedTemplateId, templateTitle, onSelectTemplate]);
 
+  const extras = useMemo(() => [...featureChips, ...repoChips, ...instructionChips], [featureChips, repoChips, instructionChips]);
+  const count = fileCount + elementCount + featureCount + repoChips.length + instructionChips.length;
+
   // The lamp carries the emphasis; the words stay in ink.
-  let status = null;
+  let status = 'nothing';
   let lamp;
   if (attachedSummary) {
-    status = 'attached to your prompt';
+    status = `${attachedSummary} went with your prompt`;
     lamp = 'ok';
-  } else if (hasContext) {
-    status = hookDelivers ? 'sends with your next prompt' : 'not sent · insert it, then type your prompt';
+  } else if (count > 0) {
+    status = hasContext && !hookDelivers ? `${plural(count, 'item')} · not sent` : plural(count, 'item');
     lamp = hookDelivers ? 'on' : undefined;
-  } else {
-    status = 'nothing attached · prompts go as typed';
   }
-  if (featureCount > 0 && !attachedSummary) {
-    status += ` · ${plural(featureCount, 'feature')} · ${plural(featureFiles, 'file')}`;
-  }
+
+  // Zen columns are narrow: there the adders fold into one menu.
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < FOLD_WIDTH));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const [addOpen, setAddOpen] = useState(false);
+  // Runs once the add menu has closed, so the jump's focus isn't taken back by the trigger.
+  const afterAdd = useRef(null);
+  const { templates } = usePromptTemplates();
+  // Folded, the templates shortcut opens the add menu that holds them.
+  useEffect(() => {
+    if (!narrow || !templateDropdownOpen) return;
+    onTemplateDropdownOpenChange?.(false);
+    setAddOpen(true);
+  }, [narrow, templateDropdownOpen, onTemplateDropdownOpenChange]);
 
   // Keep lives in the files pane's context header; here only while it's closed.
   const showKeep = !filesPaneOpen && onToggleKeepFiles;
@@ -221,12 +245,6 @@ export const ContextStatus = memo(function ContextStatus({
     e.preventDefault();
   };
 
-  const hints = [
-    showInsert && { keys: ['i'], label: 'insert' },
-    hasContext && { keys: ['p'], label: peeking ? 'hide text' : 'peek' },
-    keepShown && { keys: ['k'], label: keepFilesAfterSend ? 'keep: on' : 'keep: off' },
-  ].filter(Boolean);
-
   const chipProps = {
     fileStates,
     currentPath,
@@ -236,160 +254,19 @@ export const ContextStatus = memo(function ContextStatus({
     size: "md",
     fileSymbols,
   };
+  const ghosts = GHOSTS.filter((g) => g.row !== 'features' || hasMap);
+  const jump = (g) => (g.pane ? focusPane(g.pane) : setPickerOpen(true));
 
-  const rows = [];
-  if (fileCount > 0) {
-    rows.push(
-      <ManifestRow key="files" label="files">
-        {filesPaneOpen && fileCount > FILE_NAME_LIMIT ? (
-          <Fig32FilesByIntent
-            selectedFiles={selectedFiles}
-            fileStates={fileStates}
-            fallback={<FileTally selectedFiles={selectedFiles} fileStates={fileStates} />}
-          />
-        ) : (
-          <ContextChips {...chipProps} selectedFiles={selectedFiles} selectedElements={NO_ELEMENTS} />
-        )}
-      </ManifestRow>,
-    );
-  }
-  if (elementCount > 0) {
-    rows.push(
-      <ManifestRow key="code" label="code">
-        <ContextChips {...chipProps} selectedFiles={NO_FILES} selectedElements={selectedElements} />
-      </ManifestRow>,
-    );
-  }
-  if (hasMap && (featureChips.length > 0 || matched.length > 0)) {
-    rows.push(
-      <ManifestRow key="features" label="features">
-        <div className="flex flex-wrap gap-1">
-          {featureChips.length > 0 && (
-            <ContextChips {...chipProps} selectedFiles={NO_FILES} selectedElements={NO_ELEMENTS} extras={featureChips} />
-          )}
-          {featureChips.length > 0 && <Fig36FeatureFiles features={pinnedFeatures} className="basis-full" />}
-          {matched.length > 0 && (
-            <ul className="flex flex-wrap gap-1" aria-label="Features your prompt names, added on submit">
-              {matched.map((m) => (
-                <li
-                  key={m.id}
-                  className="inline-flex items-center shrink-0 max-w-full h-5 border border-dashed border-[var(--ins-faint)] font-mono text-[11px] leading-none"
-                  title={`"${m.word}" in your prompt · the hook adds ${plural(m.files.length, 'file')} on submit`}
-                >
-                  <span className="pl-1 text-muted-foreground">{m.word}</span>
-                  <span className="px-1 truncate text-foreground">{m.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => pin(m.id)}
-                    aria-label={`Pin ${m.name} to the context`}
-                    className={buttonVariants({ variant: 'ghost', size: 'panel' })}
-                  >
-                    pin
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </ManifestRow>,
-    );
-  }
-  if (repoChips.length > 0) {
-    rows.push(
-      <ManifestRow key="repos" label="repos">
-        <ContextChips {...chipProps} selectedFiles={NO_FILES} selectedElements={NO_ELEMENTS} extras={repoChips} />
-      </ManifestRow>,
-    );
-  }
-  if (instructionChips.length > 0) {
-    rows.push(
-      <ManifestRow key="instructions" label="instructions">
-        <ContextChips {...chipProps} selectedFiles={NO_FILES} selectedElements={NO_ELEMENTS} extras={instructionChips} />
-      </ManifestRow>,
-    );
-  }
+  // Too many files to name: a tally stands in while the files pane lists them.
+  const tallied = filesPaneOpen && fileCount > FILE_NAME_LIMIT;
+  const hasChips = (!tallied && fileCount > 0) || elementCount > 0 || extras.length > 0;
+  const listed = !attachedSummary && (tallied || hasChips || matched.length > 0);
 
-  const empty = !attachedSummary && rows.length === 0 && !hasContext;
-  let manifest;
-  if (attachedSummary) {
-    manifest = (
-      <p className="flex items-center gap-2 h-5 text-[11px] font-mono text-foreground">
-        <Lamp state="ok" />
-        <span className="truncate">{attachedSummary} went with your prompt</span>
-      </p>
-    );
-  } else if (rows.length > 0) {
-    manifest = (
-      <div className="ins-well flex items-stretch px-2 py-1.5">
-        <dl className="flex flex-col gap-y-2 min-w-0 flex-1">{rows}</dl>
-        {hasContext && (
-          <div className="ml-3 pl-3 shrink-0 flex items-center border-l border-[var(--ins-edge)]">
-            <TokenCostEstimate well promptBase={promptBase} textareaContent={NO_PROMPT} projectPath={currentPath} />
-          </div>
-        )}
-      </div>
-    );
-  } else if (hasContext) {
-    // Context with nothing to list (shouldn't happen): peek shows it.
-    manifest = (
-      <p className="h-5 flex items-center text-[11px] font-mono text-muted-foreground">
-        context ready · peek to read it
-      </p>
-    );
-  } else {
-    manifest = (
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {GHOSTS.filter((g) => g.row !== 'features' || hasMap).map((g) => (
-          <button
-            key={g.row}
-            type="button"
-            onClick={() => (g.pane ? focusPane(g.pane) : setPickerOpen(true))}
-            title={g.title}
-            aria-label={g.title}
-            aria-keyshortcuts={g.shortcut}
-            className={`group/ghost ${GHOST}`}
-          >
-            <span className="text-faint group-hover/ghost:text-foreground group-focus-visible/ghost:text-foreground" aria-hidden>+</span>
-            <span>{g.label}</span>
-            <KeyChord keys={g.keys} size="sm" />
-          </button>
-        ))}
-      </p>
-    );
-  }
-
-  // What shapes the context, a star, then what happens to it.
-  const bank = (
-    <>
-      <PromptToolbar
-        selectedTemplateId={selectedTemplateId}
-        onSelectTemplate={onSelectTemplate}
-        onManageTemplates={onManageTemplates}
-        templateDropdownOpen={templateDropdownOpen}
-        onTemplateDropdownOpenChange={onTemplateDropdownOpenChange}
-        showSelectedBadge={false}
-      />
-      <ProjectToolbar
-        projectPath={projectPath}
-        onLoadGroup={onLoadGroup}
-        onSaveGroup={onSaveGroup}
-        fileCount={fileCount}
-        label="saved sets"
-      />
-      {(showKeep || hasContext || showInsert) && <span className="ins-sep-star mx-1" aria-hidden="true" />}
-      {showKeep && (
-        <ModeSegment
-          size="md"
-          lit={keepFilesAfterSend}
-          lamp={keepFilesAfterSend ? 'ok' : 'off'}
-          pressed={keepFilesAfterSend}
-          onClick={toggleKeep}
-          label={keepFilesAfterSend ? 'Keep context after send is on. Turn off' : 'Keep context after send is off. Turn on'}
-          title="Keep this context for the prompt after the next one  ·  k"
-        >
-          keep
-        </ModeSegment>
-      )}
+  // Beside the status: what you can do with what is attached.
+  const note = (
+    <span className="inline-flex items-center gap-2">
+      <span title={count > 0 || attachedSummary ? undefined : 'Prompts go as typed'}>{status}</span>
+      {hasContext && !attachedSummary && <TokenCostEstimate promptBase={promptBase} textareaContent={NO_PROMPT} projectPath={currentPath} />}
       {hasContext && (
         <ModeSegment
           size="md"
@@ -414,44 +291,157 @@ export const ContextStatus = memo(function ContextStatus({
           insert
         </ModeSegment>
       )}
+      {showKeep && (
+        <ModeSegment
+          size="md"
+          lit={keepFilesAfterSend}
+          lamp={keepFilesAfterSend ? 'ok' : 'off'}
+          pressed={keepFilesAfterSend}
+          onClick={toggleKeep}
+          label={keepFilesAfterSend ? 'Keep attached items after send is on. Turn off' : 'Keep attached items after send is off. Turn on'}
+          title="Keep this context for the prompt after the next one  ·  k"
+        >
+          keep
+        </ModeSegment>
+      )}
+    </span>
+  );
+
+  // The ways to add, in pane order; folded into one menu when the pane is narrow.
+  const adders = narrow ? (
+    <DropdownMenu open={addOpen} onOpenChange={setAddOpen}>
+      <DropdownMenuTrigger asChild>
+        <Ghost title="Add to what goes with your next prompt" aria-label="Add to what goes with your next prompt">
+          add
+          <ChevronDown size={12} className="text-faint" />
+        </Ghost>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        side="top"
+        className="w-52 text-xs"
+        onCloseAutoFocus={(e) => {
+          if (!afterAdd.current) return;
+          e.preventDefault();
+          afterAdd.current();
+          afterAdd.current = null;
+        }}
+      >
+        {ghosts.map((g) => (
+          <DropdownMenuItem key={g.row} title={g.title} onSelect={() => { afterAdd.current = () => jump(g); }} className="cursor-pointer py-1">
+            {g.label}
+            <DropdownMenuShortcut>{g.shortcut}</DropdownMenuShortcut>
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className="py-1">instructions</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-60 text-xs">
+            <TemplateMenuItems templates={templates} selectedTemplateId={selectedTemplateId} onSelectTemplate={onSelectTemplate} onManageTemplates={onManageTemplates} onClose={() => setAddOpen(false)} />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className="py-1">saved set</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-56 text-xs">
+            <FileGroupsMenuItems projectPath={projectPath} onLoadGroup={onLoadGroup} onSaveGroup={onSaveGroup} hasSelectedFiles={fileCount > 0} />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : (
+    <>
+      {ghosts.map((g) => (
+        <Ghost key={g.row} onClick={() => jump(g)} title={`${g.title}  ·  ${g.shortcut}`} aria-label={g.title} aria-keyshortcuts={g.shortcut}>
+          {g.label}
+        </Ghost>
+      ))}
+      <TemplateSelector
+        selectedTemplateId={selectedTemplateId}
+        onSelectTemplate={onSelectTemplate}
+        onManageTemplates={onManageTemplates}
+        open={templateDropdownOpen}
+        onOpenChange={onTemplateDropdownOpenChange}
+        showSelectedBadge={false}
+        trigger={<Ghost title="Add instructions: a template appended to your prompt" aria-label="Add instructions">instructions</Ghost>}
+      />
+      <ProjectToolbar
+        projectPath={projectPath}
+        onLoadGroup={onLoadGroup}
+        onSaveGroup={onSaveGroup}
+        fileCount={fileCount}
+        trigger={<Ghost title="Load or save a set of attached files for this project" aria-label="Saved sets">saved set</Ghost>}
+      />
     </>
   );
 
   return (
-    <div ref={rootRef} data-pane="3" data-title="[3] context" data-legend className="group/ctx tui-pane flex flex-col px-4 pt-[22px] pb-[18px] gap-2" onKeyDown={onPaneKeyDown}>
+    <div ref={rootRef} data-pane="3" data-title="[3] attached" data-legend data-empty={listed || peeking || pickerOpen ? undefined : ''} className="tui-pane flex flex-col px-px pt-[7px] pb-[7px]" onKeyDown={onPaneKeyDown}>
       <PaneLegend
         index={3}
-        title="Context"
-        note={status}
+        header
+        title="Attached"
+        note={note}
         lamp={lamp}
-        trailing={onOpenBox && <InputModeSwitch mode="terminal" onChange={onOpenBox} />}
+        trailing={(
+          <span className="ml-auto flex shrink-0 items-center gap-3 whitespace-nowrap pr-1">
+            {adders}
+            {onOpenBox && <InputModeSwitch mode="terminal" onChange={onOpenBox} />}
+          </span>
+        )}
       />
-      {/* Announces pending / attached for screen readers; the legend shows it. */}
+      {/* Announces pending / attached for screen readers; the header shows it. */}
       <span className="sr-only" role="status" aria-live="polite">
-        {hasContext || attachedSummary ? `Context ${status}` : 'No context attached. Prompts go as typed.'}
+        {count > 0 || attachedSummary ? `Attached: ${status}` : 'Nothing attached. Prompts go as typed.'}
       </span>
 
-      {/* What gets appended. Empty, the pane folds to one line beside the bank
-          (the terminal gains the rows back); filled, a floor of two rows and a
-          ceiling of four keep its height steady while context comes and goes. */}
-      <div className={cn(empty ? 'flex flex-wrap items-center gap-x-3 gap-y-2 -mx-1.5' : 'contents')}>
-        <section
-          aria-label="Context appended to your next prompt"
-          // Alt+3 lands here (data-pane-focus), so the pane keys work at once
-          // and the list scrolls with the arrow keys. The lit pane frame and
-          // its key hints show the focus.
-          ref={manifestRef}
-          tabIndex={0}
-          data-pane-focus
-          className={cn(
-            'focus:outline-none',
-            empty ? 'min-w-0 flex-1 px-1.5' : 'min-h-[48px] max-h-[112px] overflow-y-auto pr-1 -mx-1.5 px-1.5',
-          )}
-        >
-          {manifest}
-        </section>
-        {empty && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{bank}</div>}
-      </div>
+      {/* What gets appended, as one run of chips: a floor of one row and a
+          ceiling of three keep the pane's height steady. Alt+3 lands here
+          (data-pane-focus), so the pane keys work at once and the list
+          scrolls with the arrow keys; empty, it keeps the focus and no height. */}
+      <section
+        aria-label="Attached to your next prompt"
+        ref={manifestRef}
+        tabIndex={0}
+        data-pane-focus
+        className={cn('focus:outline-none', listed ? 'flex flex-col gap-1 px-3 py-2 max-h-[84px] overflow-y-auto' : 'h-0 overflow-hidden')}
+      >
+        {listed && (
+          <>
+            {tallied && (
+              <Fig32FilesByIntent
+                selectedFiles={selectedFiles}
+                fileStates={fileStates}
+                fallback={<FileTally selectedFiles={selectedFiles} fileStates={fileStates} />}
+              />
+            )}
+            {hasChips && (
+              <ContextChips {...chipProps} selectedFiles={tallied ? NO_FILES : selectedFiles} selectedElements={selectedElements || NO_ELEMENTS} extras={extras} />
+            )}
+            {featureChips.length > 0 && <Fig36FeatureFiles features={pinnedFeatures} />}
+            {matched.length > 0 && (
+              <ul className="flex flex-wrap gap-1" aria-label="Features your prompt names, added on submit">
+                {matched.map((m) => (
+                  <li
+                    key={m.id}
+                    className="inline-flex items-center shrink-0 max-w-full h-5 border border-dashed border-[var(--ins-faint)] font-mono text-[11px] leading-none"
+                    title={`"${m.word}" in your prompt · the hook adds ${plural(m.files.length, 'file')} on submit`}
+                  >
+                    <span className="pl-1 text-muted-foreground">{m.word}</span>
+                    <span className="px-1 truncate text-foreground">{m.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => pin(m.id)}
+                      aria-label={`Pin ${m.name} to the context`}
+                      className={buttonVariants({ variant: 'ghost', size: 'panel' })}
+                    >
+                      pin
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
 
       {pickerOpen && hasMap && (
         <FeaturePicker
@@ -462,31 +452,14 @@ export const ContextStatus = memo(function ContextStatus({
         />
       )}
 
-      {!empty && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--ins-edge)] pt-2.5 -mx-1.5">
-          {bank}
-        </div>
-      )}
-
       {peeking && (
         <pre
           id={peekId}
-          className="max-h-48 overflow-auto edge-engraved px-3 py-2 text-[11px] leading-relaxed font-mono whitespace-pre-wrap break-words text-muted-foreground"
+          className="max-h-48 overflow-auto edge-engraved mx-3 my-2 px-3 py-2 text-[11px] leading-relaxed font-mono whitespace-pre-wrap break-words text-muted-foreground"
           aria-label="Text appended to your next prompt"
         >
           {promptBase.text}
         </pre>
-      )}
-
-      {hints.length > 0 && (
-        <span
-          // Always laid out, only shown on focus: toggling display on focus
-          // left WebKitGTK repainting the pane legend's keycap partially.
-          className="tui-pane-info left-[10px] right-auto flex invisible items-center gap-[9px] group-focus-within/ctx:visible"
-          aria-hidden="true"
-        >
-          <FrameHints hints={hints} />
-        </span>
       )}
     </div>
   );
@@ -514,7 +487,7 @@ function FeaturePicker({ features, pinnedIds, onAdd, onClose }) {
     e.stopPropagation();
   };
   return (
-    <div className="edge-engraved -mx-1.5 flex flex-col" onKeyDown={onKeyDown}>
+    <div className="edge-engraved mx-3 my-2 flex flex-col" onKeyDown={onKeyDown}>
       <input
         autoFocus
         value={query}
@@ -546,16 +519,6 @@ function FeaturePicker({ features, pinnedIds, onAdd, onClose }) {
           />
         ))}
       </div>
-    </div>
-  );
-}
-
-// One kind of context: a printed label in a fixed column, its items beside it.
-function ManifestRow({ label, children }) {
-  return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-3">
-      <dt className="ins-legend h-5 flex items-center text-muted-foreground">{label}</dt>
-      <dd className="min-w-0">{children}</dd>
     </div>
   );
 }

@@ -122,7 +122,7 @@ export function ContextChips({
             </button>
             {level && <span className="pr-1.5 shrink-0 whitespace-nowrap tabular-nums text-[var(--ins-faint)]">{level.label} {fmtTokens(level.tokens)}</span>}
             {onRemoveFile && (
-              <button type="button" onClick={() => onRemoveFile(abs)} aria-label={`Remove ${name} from context`} className={cn(REMOVE, sz.remove)}>
+              <button type="button" onClick={() => onRemoveFile(abs)} aria-label={`Detach ${name}`} className={cn(REMOVE, sz.remove)}>
                 ×
               </button>
             )}
@@ -136,7 +136,7 @@ export function ContextChips({
             <Code size={12} className={ICON} aria-hidden />
             <span className={NAME}>{el.displayName}</span>
             {onRemoveElement && (
-              <button type="button" onClick={() => onRemoveElement(filePath, el.key)} aria-label={`Remove ${el.displayName} from context`} className={cn(REMOVE, sz.remove)}>
+              <button type="button" onClick={() => onRemoveElement(filePath, el.key)} aria-label={`Detach ${el.displayName}`} className={cn(REMOVE, sz.remove)}>
                 ×
               </button>
             )}
@@ -151,7 +151,7 @@ export function ContextChips({
           <span className={NAME}>{name}</span>
           {detail && <span className="pr-1.5 shrink-0 whitespace-nowrap tabular-nums text-[var(--ins-faint)]">{detail}</span>}
           {onRemove && (
-            <button type="button" onClick={onRemove} aria-label={`Remove ${name} from context`} className={cn(REMOVE, sz.remove)}>
+            <button type="button" onClick={onRemove} aria-label={`Detach ${name}`} className={cn(REMOVE, sz.remove)}>
               ×
             </button>
           )}

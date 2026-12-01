@@ -31,8 +31,9 @@ export function stepSection(e, sections, current, onSection) {
 // explicitly. A `status` mark stands in for the lamp.
 // With `sections` (TabButtons) the pane gets a header row under a plain frame
 // line instead: `1 Tabs files features ······ 12 ‹`. The empty legend stays
-// for the arrival hairline. `sectionsLabel` names the tablist.
-export function PaneLegend({ index, title, sections, sectionsLabel, status, note, lit = false, lamp, trailing }) {
+// for the arrival hairline. `sectionsLabel` names the tablist. `header` gives a
+// pane without sections the same row, led by its name.
+export function PaneLegend({ index, title, sections, sectionsLabel, header = false, status, note, lit = false, lamp, trailing }) {
   const lampState = lamp ?? (lit ? 'on' : 'off');
   const sectionsRef = useRef(null);
   const hasSections = sections != null;
@@ -52,13 +53,15 @@ export function PaneLegend({ index, title, sections, sectionsLabel, status, note
     </>
   );
   const key = index != null && <span className="ins-legend ins-pane-key" data-lit={lit || undefined}>{index}</span>;
-  if (hasSections) {
+  if (hasSections || header) {
     return (
       <>
         <div className="ins-pane-legend" />
         <div className="ins-pane-header">
           {key}
-          <div ref={sectionsRef} role="tablist" aria-label={sectionsLabel} className="ins-pane-sections">{sections}</div>
+          {hasSections
+            ? <div ref={sectionsRef} role="tablist" aria-label={sectionsLabel} className="ins-pane-sections">{sections}</div>
+            : <span className="ins-name ins-pane-name">{title}</span>}
           {marks}
           {trailing}
         </div>

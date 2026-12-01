@@ -7,8 +7,9 @@ import { ChevronLeft } from '@/components/icons';
 import { ClaudeMark } from './ClaudeMark';
 import { tabCliLabel } from '../lib/agentClis';
 import { paneDragAware } from '../lib/paneDrag';
+import { RuntimeMenu } from './RuntimeMenu';
 
-export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onReady, onSearchFocus, onToggleGitFilter, onFocusChange, sandboxEnabled, networkIsolation, projectDir, onSandboxFailed, isActive = true, reattachKey = null, cli = 'claude-code', cliRunning = false, master = false, paneIndex = 2, name, plan, onPlanBack }, ref) => {
+export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onReady, onSearchFocus, onToggleGitFilter, onFocusChange, sandboxEnabled, networkIsolation, projectDir, onSandboxFailed, isActive = true, reattachKey = null, cli = 'claude-code', cliRunning = false, master = false, paneIndex = 2, name, plan, onPlanBack, onCliChange, cliAvailability, onToggleSandbox, onToggleNetworkIsolation, compactionEnabled, onToggleCompaction }, ref) => {
   const terminalRef = useRef(null);
   const { handleResize, sessionId, reattached, isReady, isFocused, sandboxFailed, searchAddon, searchOpen, searchDecorations, closeSearch } =
     useTerminal(terminalRef, theme, ref, onSearchFocus, onToggleGitFilter, onFocusChange, sandboxEnabled, networkIsolation, projectDir, null, false, isActive, reattachKey);
@@ -64,6 +65,8 @@ export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onRe
     };
   }, [debouncedResize]);
 
+  const project = !name && !plan && projectDir?.split(/[\\/]/).filter(Boolean).pop();
+
   return (
     <div
       data-pane="2"
@@ -91,8 +94,29 @@ export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onRe
           : (name ?? 'Terminal')}
         status={cli === 'claude-code'
           ? <ClaudeMark idle={!cliRunning} />
-          : <span className={cliRunning ? 'text-foreground' : undefined}>{tabCliLabel(cli)}</span>}
-        note={([plan ? 'plan terminal' : null, cli === 'claude-code' ? 'claude' : null, !name && !plan && projectDir?.split(/[\\/]/).filter(Boolean).pop()].filter(Boolean).join(' · ') || undefined)}
+          // The runtime menu names the agent itself.
+          : onCliChange ? undefined : <span className={cliRunning ? 'text-foreground' : undefined}>{tabCliLabel(cli)}</span>}
+        note={onCliChange ? (
+          // The agent and what it runs with are this terminal's, so its menu lives here.
+          <span className="inline-flex items-center gap-1.5">
+            {plan && <span>plan terminal ·</span>}
+            <RuntimeMenu
+              cli={cli}
+              onCliChange={onCliChange}
+              cliAvailability={cliAvailability}
+              sessionId={sessionId}
+              projectPath={projectDir}
+              sandboxEnabled={sandboxEnabled}
+              sandboxFailed={sandboxFailed}
+              networkIsolation={networkIsolation}
+              onToggleSandbox={onToggleSandbox}
+              onToggleNetworkIsolation={onToggleNetworkIsolation}
+              compactionEnabled={compactionEnabled}
+              onToggleCompaction={onToggleCompaction}
+            />
+            {project && <span>· {project}</span>}
+          </span>
+        ) : ([plan ? 'plan terminal' : null, cli === 'claude-code' ? 'claude' : null, project].filter(Boolean).join(' · ') || undefined)}
         lit={isFocused}
         trailing={onPlanBack && (
           <PanelButton icon={ChevronLeft} onClick={onPlanBack} title="Back to this tab's own terminal; the plan's keeps running">

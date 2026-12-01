@@ -99,7 +99,7 @@ export function SidebarFileSelection({
       {/* Header */}
       <div className="flex items-center justify-between gap-1 mb-1">
         <div className="flex items-center gap-1.5">
-          <span className="engraved-label select-none">Context</span>
+          <span className="engraved-label select-none">Attached</span>
           <span className="tube font-mono leading-none" style={{ fontSize: 'var(--font-lg)' }}>
             {filesWithRelativePaths.length}
           </span>

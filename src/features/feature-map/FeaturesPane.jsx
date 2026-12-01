@@ -175,8 +175,8 @@ export function FeatureRow({ feature, largest, selected, pinned, ruler = true, o
             size="icon-panel"
             onClick={onPin}
             aria-pressed={!!pinned}
-            aria-label={pinned ? `Remove ${name} from context` : `Add ${name} to context`}
-            title={pinned ? 'Remove from context (p)' : 'Add to context: its files go with every prompt (p)'}
+            aria-label={pinned ? `Detach ${name}` : `Attach ${name}`}
+            title={pinned ? 'Detach (p)' : 'Attach: its files go with every prompt (p)'}
             className={cn('focus-visible:opacity-100', !pinned && hide)}
           >
             {pinned ? '×' : '+'}

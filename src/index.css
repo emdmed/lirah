@@ -2641,6 +2641,12 @@ body {
     text-transform: capitalize;
     box-shadow: 0 1px 0 0 var(--color-foreground);
   }
+  /* A pane without sections: its name leads the row, in the chosen section's size. */
+  .ins-pane-header > .ins-pane-name { font-size: 18px; color: var(--color-foreground); padding-inline: 2px 4px; }
+  /* The status gives way first when the row is short. */
+  .ins-pane-header > .ins-pane-name ~ .ins-pane-legend-note { min-width: 0; overflow: hidden; white-space: nowrap; }
+  /* Nothing under the row: its rule would double the frame line. */
+  .tui-pane[data-empty] > .ins-pane-header { border-bottom-color: transparent; }
   /* A count belongs to its word: small, raised against it. */
   .ins-pane-sections .ins-tab-count { align-self: center; margin-bottom: 6px; font: 400 10px/1 var(--font-legend); }
   /* Narrow pane (fitSections): sections give up their name for their icon one

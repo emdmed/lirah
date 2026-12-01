@@ -4,6 +4,13 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **Agent menu on the terminal** - The agent, sandbox, network and index switches left the top row. The terminal's line now reads what it runs (`claude · sandboxed · no net · index`) and opens one menu to change it, also on the launch screen.
+- **Top row in a narrow window** - The row no longer overlaps. It drops the branch, then the ceiling, then shortens the gauge, then the word "settings".
+- **Attached pane** - Pane 3 is named "Attached", so "context" only means the agent's context window. Empty, it is one header row. Adding is one run (`+ files + repos + feature + instructions + saved set`) that folds into `+ add` in a narrow pane. Filled, it is the header row and one run of chips.
+- **Saved sets** - Context sets are called saved sets; adding and removing read "attach" and "detach".
+
 ## [0.54.0] - 2026-12-01
 
 ### Added

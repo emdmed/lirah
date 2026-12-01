@@ -54,8 +54,8 @@ export function FeatureExplorer({ open, onOpenChange, projectPath, onReveal }) {
         size="full"
         className="flex flex-col gap-0"
         lamp={fm.status === 'building' ? 'blink' : fm.error ? 'fault' : 'on'}
-        status={`${all.length} features${pinnedFeatures.length ? ` · ${pinnedFeatures.length} in context` : ''}`}
-        hints={[{ keys: ['↑', '↓'], label: 'move' }, { keys: ['↵'], label: feature && pinned(feature) ? 'remove from context' : 'add to context' }]}
+        status={`${all.length} features${pinnedFeatures.length ? ` · ${pinnedFeatures.length} attached` : ''}`}
+        hints={[{ keys: ['↑', '↓'], label: 'move' }, { keys: ['↵'], label: feature && pinned(feature) ? 'detach' : 'attach' }]}
         onOpenAutoFocus={(e) => { e.preventDefault(); filterRef.current?.focus(); }}
       >
         <DialogTitle>Features</DialogTitle>
@@ -141,7 +141,7 @@ function FeatureSheet({ feature, all, pinned, onPin, onCopy, onSelect, onReveal,
         <h3 className="ins-name text-lg leading-tight text-foreground">{feature.name || feature.id}</h3>
         {feature.description && <p className="text-muted-foreground">{feature.description}</p>}
         <div className="mt-1 flex flex-wrap gap-2">
-          <button onClick={onPin} aria-pressed={pinned} title={pinned ? 'Remove from context (↵)' : 'Add to context: its files go with every prompt (↵)'} className="tui-btn">{pinned ? 'in context ×' : 'add to context'}</button>
+          <button onClick={onPin} aria-pressed={pinned} title={pinned ? 'Detach (↵)' : 'Attach: its files go with every prompt (↵)'} className="tui-btn">{pinned ? 'attached ×' : 'attach'}</button>
           <button onClick={onMark} title="Mark its files and folders in the file tree (nothing opens)" className="tui-btn">mark in tree</button>
           <button onClick={onCopy} className="tui-btn">copy files</button>
         </div>

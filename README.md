@@ -88,7 +88,7 @@ The bundles land in `src-tauri/target/release/bundle/`. To open a directory at s
 - File chips with a per-file intent (EDIT, READ or COPY) and detail level (full, signatures or skeleton). The default detail level depends on file size.
 - `@` searches for files inline in the prompt.
 - **Instructions** (double-tap Alt): prompt templates plus the repo's `.patterns/*.md` conventions.
-- **Context sets:** save the current file selection under a name and restore it later.
+- **Saved sets:** save the current file selection under a name and restore it later.
 - **Compact project** (Ctrl+Shift+P): attaches a structural skeleton of every JS, TS and Python file, with sections you can toggle.
 - A live token cost estimate as you type.
 

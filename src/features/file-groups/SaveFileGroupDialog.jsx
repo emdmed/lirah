@@ -57,9 +57,9 @@ export function SaveFileGroupDialog({ open, onOpenChange, projectPath, files }) 
         hints={[{ keys: ['↵'], label: 'save' }]}
       >
         <DialogHeader>
-          <DialogTitle>Save context set</DialogTitle>
+          <DialogTitle>Save set</DialogTitle>
           <DialogDescription className="text-xs">
-            Save the files in the current context as a named set for this project. Load it later to replace or add to a prompt's context.
+            Save the attached files as a named set for this project. Load it later to replace or add to what is attached.
           </DialogDescription>
         </DialogHeader>
 

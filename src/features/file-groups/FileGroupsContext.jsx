@@ -50,7 +50,7 @@ export function FileGroupsProvider({ children }) {
 
   const addGroup = useCallback((name, projectPath, files) => {
     if (groups.length >= MAX_GROUPS) {
-      throw new Error(`Maximum ${MAX_GROUPS} context sets reached`);
+      throw new Error(`Maximum ${MAX_GROUPS} saved sets reached`);
     }
 
     if (!name || name.trim() === '') {
@@ -62,7 +62,7 @@ export function FileGroupsProvider({ children }) {
     }
 
     if (!files || files.length === 0) {
-      throw new Error('A context set needs at least one file');
+      throw new Error('A saved set needs at least one file');
     }
 
     const newGroup = {
@@ -101,7 +101,7 @@ export function FileGroupsProvider({ children }) {
       clean.name = updates.name.trim();
     }
     if (Array.isArray(updates.files)) {
-      if (updates.files.length === 0) throw new Error('A context set needs at least one file');
+      if (updates.files.length === 0) throw new Error('A saved set needs at least one file');
       clean.files = updates.files.map(f => ({ relativePath: f.relativePath, state: f.state }));
     }
     setGroups(prev =>

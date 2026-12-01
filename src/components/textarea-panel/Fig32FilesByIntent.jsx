@@ -57,7 +57,7 @@ export function Fig32FilesByIntent({ selectedFiles, fileStates, fallback, classN
     x += span + GROUP_GAP;
     return g;
   });
-  const title = `CONTEXT · ${total} FILES`;
+  const title = `ATTACHED · ${total} FILES`;
   // At least as wide as the FIG label, which is tracked 0.5px.
   const W = Math.ceil(Math.max(x - GROUP_GAP + 1, textWidth(title, 0.5)));
 

@@ -39,7 +39,7 @@ function RenameField({ initialName, onSubmit, onCancel }) {
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={handleKeyDown}
-        aria-label="Context set name"
+        aria-label="Saved set name"
         className="ins-well w-full h-6 px-1.5 text-[11px] font-mono bg-transparent outline-none"
       />
       <div className="pt-1 text-[11px] text-muted-foreground">Enter to save · Esc to cancel</div>
@@ -103,7 +103,7 @@ export function FileGroupsMenuItems({ projectPath, onLoadGroup, onSaveGroup, has
   // asks through the shared confirm instead.
   const handleDelete = useCallback((group) => {
     removeGroup(group.id);
-    toast.success(`Deleted context set "${group.name}"`, {
+    toast.success(`Deleted saved set "${group.name}"`, {
       duration: 8000,
       action: { label: 'undo', onClick: () => restoreGroup(group) },
     });
@@ -111,8 +111,8 @@ export function FileGroupsMenuItems({ projectPath, onLoadGroup, onSaveGroup, has
 
   const handleAskDelete = useCallback(async (group) => {
     const ok = await confirm({
-      title: `Delete context set "${group.name}"?`,
-      description: 'Only the saved set goes. Your current context and the files stay.',
+      title: `Delete saved set "${group.name}"?`,
+      description: 'Only the saved set goes. What is attached and the files stay.',
       facts: [
         { label: 'Set', value: group.name },
         { label: 'Files', value: plural(group.files.length, 'file') },
@@ -127,7 +127,7 @@ export function FileGroupsMenuItems({ projectPath, onLoadGroup, onSaveGroup, has
     <>
       {groups.length === 0 ? (
         <DropdownMenuItem disabled className="text-[11px] text-muted-foreground">
-          No context sets saved
+          No saved sets
         </DropdownMenuItem>
       ) : (
         groups.map((group) => (
@@ -152,17 +152,17 @@ export function FileGroupsMenuItems({ projectPath, onLoadGroup, onSaveGroup, has
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onLoadGroup(group, 'add')} className={ITEM}>
                     <Add size={12} className="mr-1.5" />
-                    Add to context
+                    Attach
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => handleUpdate(group)}
                     disabled={currentCount === 0}
                     className={ITEM}
-                    title={`Overwrite this set with the ${plural(currentCount, 'file')} in the current context`}
+                    title={`Overwrite this set with the ${plural(currentCount, 'file')} attached now`}
                   >
                     <Refresh size={12} className="mr-1.5" />
-                    <span className="truncate">Update «{group.name}» with current context</span>
+                    <span className="truncate">Update «{group.name}» with what is attached</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={(e) => { e.preventDefault(); setRenamingId(group.id); }}
@@ -189,7 +189,7 @@ export function FileGroupsMenuItems({ projectPath, onLoadGroup, onSaveGroup, has
         className={ITEM}
       >
         <Save size={12} className="mr-1.5" />
-        Save context as set…
+        Save attached as set…
       </DropdownMenuItem>
     </>
   );
