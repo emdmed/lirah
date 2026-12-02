@@ -1267,6 +1267,35 @@ body {
   content: none;
 }
 
+/* The engraved band: a strip under the top edge, dense at the edge and gone
+   by the title. Its pattern is the dialog's kind: waves when it asks, lines
+   when it runs, dither in fault ink when it destroys. A mask, so the ink
+   stays a token in every theme. Full-window dialogs have none. */
+.tui-dialog[data-kind] {
+  padding-top: 44px !important;
+}
+.tui-dialog[data-kind]::before {
+  content: "";
+  inset: 1px 1px auto;
+  height: 38px;
+  padding: 0;
+  z-index: 0;
+  background: color-mix(in srgb, var(--color-foreground) 60%, transparent);
+  -webkit-mask: url("/royal/dialog-band-tide.svg") 0 0 / 240px 38px repeat-x;
+  mask: url("/royal/dialog-band-tide.svg") 0 0 / 240px 38px repeat-x;
+}
+.tui-dialog[data-kind="run"]::before {
+  background: color-mix(in srgb, var(--color-foreground) 44%, transparent);
+  -webkit-mask: url("/royal/dialog-band-hatch.svg") 0 0 / 18px 38px repeat-x;
+  mask: url("/royal/dialog-band-hatch.svg") 0 0 / 18px 38px repeat-x;
+}
+.tui-dialog[data-kind="destroy"]::before {
+  height: 39px;
+  background: color-mix(in srgb, var(--ins-fault) 48%, transparent);
+  -webkit-mask: url("/royal/dialog-band-dither.svg") 0 0 / 24px 39px repeat-x;
+  mask: url("/royal/dialog-band-dither.svg") 0 0 / 24px 39px repeat-x;
+}
+
 .tui-dialog[data-tone="fault"] {
   --dialog-edge: color-mix(in srgb, var(--ins-fault) 55%, var(--ins-edge-strong));
 }

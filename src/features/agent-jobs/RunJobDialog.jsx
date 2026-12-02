@@ -120,6 +120,7 @@ export function RunJobDialog({ open, onOpenChange, repoPath, recipe = null }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         size="lg"
+        kind="run"
         className="max-h-[85vh] flex flex-col gap-4"
         status={plural(filled.length, 'step')}
         hints={[{ keys: ['^', '↵'], label: primary === 'run' ? 'run once' : 'save & run' }]}

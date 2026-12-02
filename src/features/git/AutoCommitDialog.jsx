@@ -154,6 +154,7 @@ export function AutoCommitDialog({ autoCommit }) {
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) dismiss(); }}>
       <DialogContent
         size="lg"
+        kind="run"
         fig="33"
         className="max-h-[85vh] flex flex-col gap-4"
         keys={['^', '⇧', '␣']}

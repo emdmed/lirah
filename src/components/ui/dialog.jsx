@@ -86,6 +86,8 @@ const SIZES = {
 //         a clickable esc cap is always appended (escLabel, default "close")
 // size    sm 440 | md 540 | lg 720 | xl 960 | full (window minus the gutter)
 // tone    'fault' for destructive confirms: fault hairline and fault lamp
+// kind    the engraved band under the top edge: 'ask' (default, waves) | 'run' (lines) |
+//         'destroy' (dither, implied by tone 'fault'); full-size dialogs have no band
 // fig     optional caption, printed FIG. <fig> at the left of the foot row
 function DialogContent({
   className,
@@ -94,6 +96,7 @@ function DialogContent({
   instant,
   size,
   tone,
+  kind,
   keys,
   lamp,
   status,
@@ -107,6 +110,7 @@ function DialogContent({
     [keys, lamp, tone, status]
   )
   const hintList = Array.isArray(hints) ? hints : []
+  const band = size === "full" ? undefined : tone === "fault" ? "destroy" : kind || "ask"
   return (
     <DialogPortal>
       <DialogOverlay className={instant ? "!animate-none" : overlayClassName} />
@@ -116,6 +120,7 @@ function DialogContent({
           data-instant={instant || undefined}
           data-tone={tone || undefined}
           data-size={size || undefined}
+          data-kind={band}
           className={cn(
             // minmax(0,1fr): an unbreakable path in the body would otherwise widen the
             // track past the frame and push the footer buttons out of it.
