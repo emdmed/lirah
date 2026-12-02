@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogGroup, Dia
 import { Input } from '../../components/ui/input';
 import { PickerRow, OpenTabTag, tildePath, useOpenTabsByPath } from '../../components/ui/picker';
 import { useBookmarks } from '../bookmarks/BookmarksContext';
+import { ProjectDetails } from './ProjectDetails';
 import { basename } from '../../utils/pathUtils';
 
 function folderName(path) {
@@ -127,12 +128,13 @@ export function NewTabDialog({ open, onOpenChange, currentPath, onOpenProject })
     );
   };
   const here = items.filter(i => i.kind !== 'bookmark');
+  const detail = items[selectedIndex]?.kind === 'browse' ? null : items[selectedIndex];
   const starred = items.filter(i => i.kind === 'bookmark');
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        size="md"
+        size="lg"
         keys={['^', 'T']}
         status={status}
         hints={[{ keys: ['↑', '↓'], label: 'move' }, { keys: ['↵'], label: 'open' }]}
@@ -147,6 +149,9 @@ export function NewTabDialog({ open, onOpenChange, currentPath, onOpenProject })
           <DialogDescription className="text-xs">Choose the project this tab opens in.</DialogDescription>
         </DialogHeader>
 
+        {/* The list, then what Lirah knows about the row under the cursor. */}
+        <div className="grid grid-cols-1 gap-x-5 sm:grid-cols-[minmax(0,1fr)_232px]">
+        <div className="flex min-w-0 flex-col gap-4">
         <Input
           ref={inputRef}
           value={query}
@@ -173,6 +178,14 @@ export function NewTabDialog({ open, onOpenChange, currentPath, onOpenProject })
               <DialogEmpty>No starred project matches “{query.trim()}”.</DialogEmpty>
             )}
           </div>
+        </div>
+        <ProjectDetails
+          className="max-sm:hidden border-l border-[var(--ins-edge)] pl-5"
+          name={detail?.name}
+          path={detail?.path}
+          tab={detail && openTabs.get(detail.path)}
+        />
+        </div>
         </div>
       </DialogContent>
     </Dialog>
