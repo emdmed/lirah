@@ -84,7 +84,7 @@ The bundles land in `src-tauri/target/release/bundle/`. To open a directory at s
 - Pinned files (`p` on a row), shared across tabs.
 
 ### Prompt and context
-- A multi-line prompt that sits over the bottom of the terminal. Ctrl+Enter sends it, and Ctrl+Shift+Z restores the last one.
+- A multi-line prompt that sits over the bottom of the terminal. Enter sends it, Shift+Enter starts a new line, and Ctrl+Shift+Z restores the last one.
 - File chips with a per-file intent (EDIT, READ or COPY) and detail level (full, signatures or skeleton). The default detail level depends on file size.
 - `@` searches for files inline in the prompt.
 - **Instructions** (double-tap Alt): prompt templates plus the repo's `.patterns/*.md` conventions.
@@ -139,7 +139,7 @@ Ctrl+H lists every shortcut, and holding Ctrl or Ctrl+Shift shows a hint bar. Th
 | `Ctrl+K` | Launch the CLI |
 | `Ctrl+Shift+L` | Clear CLI context |
 | `Ctrl+S` | Navigation mode |
-| `Ctrl+Enter` | Send prompt |
+| `Enter` | Send prompt (`Shift+Enter` for a new line) |
 | `Alt Alt` | Instructions picker (double-tap) |
 | `Ctrl+Shift+P` | Compact project |
 | `Ctrl+F` / `Ctrl+G` / `Ctrl+M` | File search / git filter / markdown filter |

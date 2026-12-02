@@ -1,6 +1,6 @@
 // Claude Code transcript records (see `chat_records` in
 // src-tauri/src/claude/transcript.rs) as the rows the agent view draws:
-//   { kind: 'prompt' | 'text' | 'thinking', text, at }
+//   { kind: 'prompt' | 'text' | 'thinking', text, at }   a prompt that ran a skill has `skill: true`
 //   { kind: 'tool', id, name, input, result, isError, at, doneAt }   result null = no answer yet
 //   { kind: 'marker', text }
 // `at` and `doneAt` are the record's time in ms, undefined when it has none.
@@ -8,6 +8,8 @@
 // User records Claude Code writes for itself, not prompts the user typed.
 const NOT_PROMPTS = ['<local-command-caveat>', '<local-command-stdout>', '<command-name>', '<task-notification>', '<system-reminder>'];
 const INTERRUPT = '[Request interrupted by user';
+// A skill run as a slash command. A built-in (/clear) opens with <command-name> instead and is no prompt.
+const SKILL = /^<command-message>[\s\S]*?<command-name>(\/[^<]+)<\/command-name>(?:\s*<command-args>([\s\S]*?)<\/command-args>)?/;
 // Tools that stop for an answer in the TUI without a permission hook.
 const ASKS = new Set(['AskUserQuestion', 'ExitPlanMode']);
 
@@ -25,7 +27,7 @@ export function appendRecords(items, records) {
     if (out.at(-1)?.text !== text || out.at(-1).kind !== 'marker') out.push({ kind: 'marker', text });
   };
   for (const r of records) {
-    if (r.isSidechain) continue;
+    if (r.isSidechain || r.type === 'skills') continue;
     const at = Date.parse(r.timestamp) || undefined;
     if (r.type === 'system' || r.isCompactSummary) {
       mark('context compacted');
@@ -53,6 +55,11 @@ export function appendRecords(items, records) {
     }
     // Claude Code writes "[Image #1]" where the image was attached, so it gets no line of its own unless it is the whole prompt.
     const text = typed.join('\n').trim() || (image ? '[image]' : '');
+    const skill = SKILL.exec(text);
+    if (skill) {
+      out.push({ kind: 'prompt', text: `${skill[1]} ${skill[2] ?? ''}`.trim(), skill: true, at });
+      continue;
+    }
     if (!text || NOT_PROMPTS.some((tag) => text.startsWith(tag))) continue;
     if (text.startsWith(INTERRUPT)) mark('interrupted');
     else out.push({ kind: 'prompt', text, at });
@@ -102,15 +109,24 @@ export function editDelta(before, after) {
   return { removed: a.length - head - tail, added: b.length - head - tail };
 }
 
+// Slash commands whose effect shows in the transcript; any other answers in the TUI.
+const QUIET_COMMANDS = new Set(['/clear', '/compact']);
+/** Whether `text` is a slash command that answers in the TUI (a menu, a readout), not a prompt or a path. */
+export function isTuiCommand(text) {
+  const m = /^\s*(\/[\w:-]+)(?:\s|$)/.exec(text);
+  return !!m && !QUIET_COMMANDS.has(m[1]);
+}
+
 /**
  * Whether the agent view covers the terminal. The terminal shows through
  * whenever the answer has to be given in the TUI: a permission prompt, a
  * question, a plan to approve. `waiting` is not one of those: it is also the
- * idle notice.
+ * idle notice. No hook state means Claude's session is not up yet (its
+ * startup dialogs are answered in the TUI).
  */
 export function showAgentView({ enabled, cli, running, hookState, items, forcedTerminal }) {
-  if (!enabled || forcedTerminal || !running || cli !== 'claude-code' || !items.length) return false;
-  if (hookState?.state === 'permission') return false;
+  if (!enabled || forcedTerminal || !running || cli !== 'claude-code' || !hookState) return false;
+  if (hookState.state === 'permission') return false;
   const last = items.at(-1);
-  return !(last.kind === 'tool' && last.result === null && ASKS.has(last.name));
+  return !(last?.kind === 'tool' && last.result === null && ASKS.has(last.name));
 }

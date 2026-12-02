@@ -28,6 +28,7 @@ export function TextareaArea({
   selectedFiles,
   fileStates,
   toolbar,
+  picker,
 }) {
   const sortedAtMentionResults = atMentionResults || [];
   // One line until there is more to show, at any pane width.
@@ -58,7 +59,7 @@ export function TextareaArea({
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
             disabled={disabled}
-            placeholder={disabled ? "waiting for terminal session…" : "type a prompt, @ to mention files"}
+            placeholder={disabled ? "waiting for terminal session…" : "type a prompt, @ to mention files, / for commands"}
             aria-label="Multi-line command input"
             aria-describedby="textarea-instructions"
             rows={1}
@@ -77,7 +78,7 @@ export function TextareaArea({
             </span>
           )}
           <span id="textarea-instructions" className="sr-only">
-            Press Ctrl+Enter to send.
+            Press Enter to send, Shift+Enter for a new line.
           </span>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -95,7 +96,7 @@ export function TextareaArea({
             <TooltipContent>Clear CLI Context (Ctrl+Shift+L)</TooltipContent>
           </Tooltip>
           {/* The key hint sits against the action it fires. */}
-          <KeyChord keys={["^", "↵"]} size="sm" className="ml-1" />
+          <KeyChord keys={["↵"]} size="sm" className="ml-1" />
           <Tooltip>
             <TooltipTrigger asChild>
               {/* A disabled button swallows pointer events, so the reason would
@@ -114,11 +115,12 @@ export function TextareaArea({
               </span>
             </TooltipTrigger>
             <TooltipContent>
-              {sendBlockedReason || 'Send to CLI (Ctrl+Enter)'}
+              {sendBlockedReason || 'Send to CLI (Enter)'}
             </TooltipContent>
           </Tooltip>
         </div>
       </div>
+      {picker}
       {atMentionActive && sortedAtMentionResults.length > 0 && (
         <AtMentionModal
           results={atMentionResults}

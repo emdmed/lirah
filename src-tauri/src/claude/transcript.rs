@@ -70,6 +70,11 @@ fn chat_record(mut entry: Value) -> Option<Value> {
     match kind.as_str() {
         "user" | "assistant" => {}
         "system" if subtype.as_deref() == Some("compact_boundary") => {}
+        // The session's skills, for the prompt box's slash-command hints.
+        "attachment" => {
+            let listing = entry.get("attachment").filter(|a| a.get("type").and_then(Value::as_str) == Some("skill_listing"))?;
+            return Some(serde_json::json!({ "type": "skills", "content": listing.get("content"), "initial": listing.get("isInitial") }));
+        }
         _ => return None,
     }
     let mut content = entry.pointer_mut("/message/content").map(Value::take).unwrap_or(Value::Null);
@@ -197,10 +202,12 @@ mod tests {
             r#"{"type":"system","subtype":"turn_duration"}"#,
             r#"{"type":"system","subtype":"compact_boundary"}"#,
             r#"{"type":"user","isMeta":true,"timestamp":"2026-11-08T10:00:00.000Z","message":{"content":"hi"}}"#,
+            r#"{"type":"attachment","attachment":{"type":"environment","content":"big"}}"#,
+            r#"{"type":"attachment","attachment":{"type":"skill_listing","content":"- a: x","isInitial":true}}"#,
         ]);
         let mut offset = 0;
         let records = chat_records(&path, &mut offset);
-        assert_eq!(records.len(), 4);
+        assert_eq!(records.len(), 5);
         let all = serde_json::to_string(&records).unwrap();
         assert!(!all.contains("abc") && !all.contains("AAAA") && !all.contains("originalFile"));
         assert_eq!(records[1]["content"][0]["tool_use_id"], "t1");
@@ -208,6 +215,7 @@ mod tests {
         assert_eq!(records[3]["isMeta"], true);
         assert_eq!(records[3]["content"], "hi");
         assert_eq!(records[3]["timestamp"], "2026-11-08T10:00:00.000Z");
+        assert_eq!(records[4], serde_json::json!({ "type": "skills", "content": "- a: x", "initial": true }));
         // Nothing new: the offset holds and no record comes back.
         let end = offset;
         assert!(chat_records(&path, &mut offset).is_empty());

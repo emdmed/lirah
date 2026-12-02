@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { appendRecords, editDelta, groupTurns, replyTag, showAgentView } from './transcriptItems';
+import { parseSkills, rankSkills } from './skills';
+import { appendRecords, editDelta, groupTurns, isTuiCommand, replyTag, showAgentView } from './transcriptItems';
 
 const user = (content, extra) => ({ type: 'user', content, ...extra });
 const assistant = (...content) => ({ type: 'assistant', content });
@@ -98,6 +99,40 @@ describe('editDelta', () => {
   });
 });
 
+describe('a skill run as a slash command', () => {
+  it('is a prompt of its name and arguments, and a built-in is none', () => {
+    const rows = appendRecords([], [
+      user('<command-message>impeccable:impeccable</command-message>\n<command-name>/impeccable:impeccable</command-name>\n<command-args>polish the tabs</command-args>'),
+      user('<command-message>run</command-message>\n<command-name>/run</command-name>'),
+      user('<command-name>/clear</command-name>\n<command-message>clear</command-message>'),
+    ]);
+    expect(rows).toMatchObject([{ kind: 'prompt', text: '/impeccable:impeccable polish the tabs', skill: true }, { kind: 'prompt', text: '/run', skill: true }]);
+    expect(rows).toHaveLength(2);
+  });
+});
+
+describe('skills', () => {
+  it('reads a listing and ranks what was typed', () => {
+    const list = parseSkills('- impeccable:impeccable: Use to design\n  more text\n- animate: Build an animation\n- improve-animations: Survey\n- bare');
+    expect(list).toEqual({ 'impeccable:impeccable': 'Use to design', animate: 'Build an animation', 'improve-animations': 'Survey', bare: '' });
+    expect(rankSkills(list, 'impecc').map((s) => s.name)).toEqual(['impeccable:impeccable']);
+    expect(rankSkills(list, 'anim').map((s) => s.name)).toEqual(['animate', 'improve-animations']);
+    expect(rankSkills(list, '')).toHaveLength(4);
+    expect(appendRecords([], [{ type: 'skills', content: '- a: x' }])).toEqual([]);
+  });
+});
+
+describe('isTuiCommand', () => {
+  it('is a slash command that answers in the TUI', () => {
+    expect(isTuiCommand('/model')).toBe(true);
+    expect(isTuiCommand(' /resume last\n')).toBe(true);
+    expect(isTuiCommand('/clear')).toBe(false);
+    expect(isTuiCommand('/compact keep the plan')).toBe(false);
+    expect(isTuiCommand('/home/me/file.js is broken')).toBe(false);
+    expect(isTuiCommand('fix /model')).toBe(false);
+  });
+});
+
 describe('showAgentView', () => {
   const items = appendRecords([], [user('go'), assistant({ type: 'text', text: 'ok' })]);
   const on = { enabled: true, cli: 'claude-code', running: true, hookState: { state: 'working' }, items, forcedTerminal: false };
@@ -105,13 +140,15 @@ describe('showAgentView', () => {
   it('covers the terminal while Claude talks or idles', () => {
     expect(showAgentView(on)).toBe(true);
     expect(showAgentView({ ...on, hookState: { state: 'waiting', notice: true } })).toBe(true);
+    // Before the first prompt and after /clear.
+    expect(showAgentView({ ...on, hookState: { state: 'waiting' }, items: [] })).toBe(true);
   });
 
   it('leaves the terminal when the view has nothing to show or the TUI needs an answer', () => {
     expect(showAgentView({ ...on, enabled: false })).toBe(false);
     expect(showAgentView({ ...on, cli: 'opencode' })).toBe(false);
     expect(showAgentView({ ...on, running: false })).toBe(false);
-    expect(showAgentView({ ...on, items: [] })).toBe(false);
+    expect(showAgentView({ ...on, hookState: null })).toBe(false);
     expect(showAgentView({ ...on, forcedTerminal: true })).toBe(false);
     expect(showAgentView({ ...on, hookState: { state: 'permission' } })).toBe(false);
     const asking = appendRecords(items, [assistant(toolUse('q', 'AskUserQuestion'))]);

@@ -66,7 +66,9 @@ export function useTextareaShortcuts({
       // Ctrl+T is the new-tab shortcut (App.jsx); the prompt is focused with
       // Alt+3, its pane number (usePaneShortcuts).
 
-      // Ctrl+Enter: Send content to terminal (only when textarea focused)
+      // Ctrl+Enter: Send content to terminal (only when textarea focused).
+      // Plain Enter sends too, from the prompt's own key handler (TextareaPanel),
+      // after its pickers had the key.
       if (e.ctrlKey && e.key === 'Enter') {
         // Check if textarea is the active element
         if (document.activeElement === textareaRef.current) {

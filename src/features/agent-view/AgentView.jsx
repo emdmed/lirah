@@ -250,7 +250,7 @@ const Say = memo(function Say({ item, reply }) {
   );
 });
 
-function Prompt({ text: raw }) {
+function Prompt({ text: raw, skill }) {
   const [all, setAll] = useState(false);
   // A paste arrives wrapped in tags the user never typed.
   const text = raw.replace(/<\/?pasted_content[^>]*>\n?/g, '').trim();
@@ -259,6 +259,7 @@ function Prompt({ text: raw }) {
     <div className="av-prompt">
       <span className="av-chev" aria-hidden="true">❯</span>
       <span className="min-w-0">
+        {skill && <span className={`${CAPS} mr-2 text-[10px] font-normal ${MUTED}`}>skill</span>}
         <span className={long && !all ? 'av-clamp' : undefined} style={{ '--lines': PROMPT_LINES }}>
           {/* Split on a pattern with one group: odd parts are the image numbers (none for a bare [image]). */}
           {text.split(IMAGE).map((part, i) => (i % 2
@@ -286,7 +287,7 @@ const Turn = memo(function Turn({ turn, now }) {
         {!live && ms >= 1000 && <span>{formatDuration(ms)}</span>}
         {turn.start && <span>{clock(turn.start)}</span>}
       </header>
-      {turn.prompt && <Prompt text={turn.prompt.text} />}
+      {turn.prompt && <Prompt text={turn.prompt.text} skill={turn.prompt.skill} />}
       {turn.steps.length > 0 && (
         <div className="av-steps">
           {turn.steps.map((step, i) => (step.tools
@@ -330,7 +331,7 @@ function doing(turn) {
   return `is running ${input.command ?? input.description ?? name}`;
 }
 
-function LiveLine({ turns, working, now, current, atEnd, onJump, onLatest, onInterrupt }) {
+function LiveLine({ turns, working, now, current, atEnd, onJump, onLatest, onInterrupt, onClear }) {
   const last = turns.at(-1);
   const took = last.start && last.end ? ` in ${formatDuration(last.end - last.start)}` : '';
   return (
@@ -354,7 +355,12 @@ function LiveLine({ turns, working, now, current, atEnd, onJump, onLatest, onInt
       {!atEnd && <button className="av-key" onClick={onLatest}>[↓ latest]</button>}
       {working
         ? <button className="av-key inline-flex items-center gap-1.5" onClick={onInterrupt}><Keycap>esc</Keycap>interrupt</button>
-        : <span className="inline-flex items-center gap-1 whitespace-nowrap"><Keycap>[</Keycap><Keycap>]</Keycap>turns</span>}
+        : (
+          <>
+            {onClear && <button className="av-key" title="Start a fresh conversation with /clear (Ctrl+Shift+L)" onClick={onClear}>[clear]</button>}
+            <span className="inline-flex items-center gap-1 whitespace-nowrap"><Keycap>[</Keycap><Keycap>]</Keycap>turns</span>
+          </>
+        )}
     </div>
   );
 }
@@ -375,7 +381,7 @@ function useNow(active) {
  * Claude's conversation as turns, over the terminal it runs in (see
  * useAgentView). `color` is the terminal's ink.
  */
-export function AgentView({ items, working, color, project, sessionFile, tokenUsageStore, onInterrupt }) {
+export function AgentView({ items, working, color, project, sessionFile, tokenUsageStore, onInterrupt, onClear }) {
   const scroller = useRef(null);
   const [atEnd, setAtEnd] = useState(true);
   const [current, setCurrent] = useState(null);
@@ -416,10 +422,11 @@ export function AgentView({ items, working, color, project, sessionFile, tokenUs
     <div data-agent-view className="av absolute inset-0 z-10 flex flex-col pb-[10px] text-[12px]" style={{ '--av-ink': color ?? 'var(--color-foreground)' }}>
       <div ref={scroller} data-pane-focus tabIndex={0} className="relative min-h-0 flex-1 overflow-y-auto px-[14px] pb-5 pt-[10px] outline-none" onScroll={onScroll} onKeyDown={onKeyDown}>
         {all.length <= MAX_TURNS && <Papers project={project} sessionFile={sessionFile} startedAt={all[0]?.start} tokenUsageStore={tokenUsageStore} />}
+        {turns.length === 0 && <p className={`m-0 ${MUTED}`}>No turns yet. Type to prompt.</p>}
         {turns.map((turn) => <Turn key={turn.n} turn={turn} now={working && turn.n === lastN ? now : undefined} />)}
       </div>
       {turns.length > 0 && (
-        <LiveLine turns={turns} working={working} now={now} current={current ?? lastN} atEnd={atEnd} onJump={jump} onLatest={() => scroller.current.scrollTo({ top: scroller.current.scrollHeight })} onInterrupt={onInterrupt} />
+        <LiveLine turns={turns} working={working} now={now} current={current ?? lastN} atEnd={atEnd} onJump={jump} onLatest={() => scroller.current.scrollTo({ top: scroller.current.scrollHeight })} onInterrupt={onInterrupt} onClear={onClear} />
       )}
     </div>
   );

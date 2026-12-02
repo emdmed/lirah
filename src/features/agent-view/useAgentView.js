@@ -3,9 +3,17 @@ import { invoke } from '@tauri-apps/api/core';
 import { useSetting } from '../settings/settingsStore';
 import { getAgentHookState, getAgentHookVersion, getAgentTranscript, settleIfInterrupted, subscribeAgentHooks } from '../tabs/agentHookState';
 import { matches } from '../../lib/shortcuts';
-import { appendRecords, showAgentView } from './transcriptItems';
+import { createEmitter } from '../../lib/createStore';
+import { appendRecords, isTuiCommand, showAgentView } from './transcriptItems';
+import { noteSkills } from './skills';
 
 const NONE = [];
+
+const asides = createEmitter();
+/** Tells the agent view that `text` was sent to this session's TUI, so it can step aside for a command's menu. */
+export function agentViewSent(sessionId, text) {
+  if (isTuiCommand(text)) asides.emit(sessionId);
+}
 
 // The rows of a terminal session's Claude transcript, read as the file grows.
 // Polled, not watched: an unchanged file costs one stat, and /clear or a
@@ -20,11 +28,16 @@ function useTranscript(sessionId, active) {
       const cur = read.current;
       const path = getAgentTranscript(sessionId);
       if (!path || cur.busy) return;
-      if (path !== cur.path) Object.assign(cur, { path, offset: 0, items: NONE });
+      if (path !== cur.path) {
+        Object.assign(cur, { path, offset: 0, items: NONE });
+        // The new file may not exist yet; the old conversation must not stay up.
+        setItems(NONE);
+      }
       cur.busy = true;
       try {
         const [records, offset] = await invoke('read_transcript', { sessionFile: path, offset: cur.offset });
         cur.offset = offset;
+        for (const r of records) if (r.type === 'skills') noteSkills(path, r.content, r.initial);
         cur.items = appendRecords(cur.items, records);
         if (!gone) setItems(cur.items);
       } catch (e) {
@@ -59,15 +72,30 @@ export function useAgentView({ sessionId, cli, running, visible, hostRef }) {
   const working = hookState?.state === 'working';
 
   const [forcedTerminal, setForcedTerminal] = useState(false);
-  const toggle = useCallback(() => setForcedTerminal((forced) => !forced), []);
+  // The terminal is up for a slash command's menu or readout; Enter or Esc there closes it.
+  const aside = useRef(false);
+  const toggle = useCallback(() => {
+    aside.current = false;
+    setForcedTerminal((forced) => !forced);
+  }, []);
   // A new turn brings the view back.
   useEffect(() => {
-    if (working) setForcedTerminal(false);
+    if (!working) return;
+    aside.current = false;
+    setForcedTerminal(false);
   }, [working]);
+  const workingRef = useRef(working);
+  workingRef.current = working;
+  useEffect(() => asides.subscribe((id) => {
+    // Mid-turn the command only queues.
+    if (id !== sessionId || workingRef.current) return;
+    aside.current = true;
+    setForcedTerminal(true);
+  }), [sessionId]);
 
   const shown = showAgentView({ enabled, cli, running, hookState, items, forcedTerminal });
   // The terminal is back because the TUI needs an answer, not because the user asked for it.
-  const handoff = on && running && !shown && !forcedTerminal && items.length > 0;
+  const handoff = on && running && !shown && !forcedTerminal && !!hookState;
 
   // Esc in the TUI, which interrupts a turn.
   const interrupt = useCallback(() => {
@@ -101,10 +129,18 @@ export function useAgentView({ sessionId, cli, running, visible, hostRef }) {
       if (e.target !== document.body && !e.target.closest?.('[data-agent-view]')) return;
       hostRef.current.closest('[data-tab-active]').querySelector('[data-pane="3"] textarea')?.focus({ preventScroll: true });
     };
+    // Capture: xterm keeps its keys from bubbling. The delay lets the TUI take the key first.
+    const onAsideKey = (e) => {
+      if (!aside.current || (e.key !== 'Enter' && e.key !== 'Escape') || !mine() || !e.target.closest?.('[data-pane="2"]')) return;
+      aside.current = false;
+      setTimeout(() => setForcedTerminal(false), 400);
+    };
+    window.addEventListener('keydown', onAsideKey, true);
     window.addEventListener('keydown', onToggleKey, true);
     window.addEventListener('keydown', onEscape);
     window.addEventListener('keydown', onType);
     return () => {
+      window.removeEventListener('keydown', onAsideKey, true);
       window.removeEventListener('keydown', onToggleKey, true);
       window.removeEventListener('keydown', onEscape);
       window.removeEventListener('keydown', onType);

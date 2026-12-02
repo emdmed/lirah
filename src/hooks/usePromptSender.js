@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { saveLastPrompt } from "./useTextareaShortcuts";
 import { buildPrompt } from "./buildPrompt";
 import { useToast } from "../features/toast";
+import { agentViewSent } from "../features/agent-view/useAgentView";
 
 /**
  * Hook that builds and sends prompts to the terminal.
@@ -68,6 +69,7 @@ export function usePromptSender({
       // Type the payload, then submit it with a separate carriage return
       // after a short delay.
       await invoke('write_to_terminal', { sessionId: terminalSessionId, data: fullCommand });
+      agentViewSent(terminalSessionId, fullCommand);
     } catch (error) {
       sendingRef.current = false;
       console.error('Failed to send to terminal:', error);

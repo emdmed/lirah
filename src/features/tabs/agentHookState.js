@@ -196,7 +196,8 @@ function nextState(payload) {
     case 'SessionStart':
       return { state: 'waiting' };
     case 'SessionEnd':
-      return null;
+      // /clear ends one session and starts the next: the agent never left.
+      return payload.reason === 'clear' ? { state: 'waiting' } : null;
     default:
       return undefined; // Not a state change.
   }

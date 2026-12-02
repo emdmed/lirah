@@ -1194,6 +1194,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
               onRemoveFile={fileSelection.removeFileFromSelection}
               keepFilesAfterSend={settings.keepFilesAfterSend}
               onToggleKeepFiles={settings.setKeepFilesAfterSend}
+              skillHints={settings.selectedCli === 'claude-code'}
             />
           ) : !zenMode && (
             <ContextStatus
@@ -1318,6 +1319,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
           compactionEnabled={compaction.compactionEnabled}
           onToggleCompaction={!textareaVisible && compaction.compactionAvailable && settings.selectedCli === 'claude-code' ? compaction.toggleCompaction : undefined}
           onAgentViewChange={handleAgentViewChange}
+          onClearContext={handleClearContext}
           tokenUsageStore={tokenUsageStore}
           master={master}
           plan={planHost ? tabDisplayName({ customLabel, label, projectPath }, bookmarks) : undefined}

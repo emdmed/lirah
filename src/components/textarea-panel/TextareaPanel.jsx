@@ -12,6 +12,7 @@ import { PaneInfo } from "../PaneInfo";
 import { PaneLegend } from "../instrument/PaneLegend";
 import { InputModeSwitch } from "./ModeSegment";
 import { useSeededSetting } from "../../features/settings/settingsStore";
+import { useSkillHints } from "../../features/agent-view/useSkillHints";
 
 const FILE_STATES = ['modify', 'do-not-modify', 'use-as-example'];
 const NO_RESULTS = [];
@@ -61,6 +62,7 @@ export const TextareaPanel = memo(function TextareaPanel({
   fileSymbols,
   keepFilesAfterSend = false,
   onToggleKeepFiles,
+  skillHints = false,
 }) {
   const containerRef = useRef(null);
   const [isWide, setIsWide] = useState(false);
@@ -104,7 +106,12 @@ export const TextareaPanel = memo(function TextareaPanel({
 
   const sortedAtMentionResults = atMentionResults || NO_RESULTS;
 
+  const skills = useSkillHints({ value, projectPath, enabled: skillHints, onChange });
+  const skillKeyRef = useRef(skills.onKeyDown);
+  skillKeyRef.current = skills.onKeyDown;
+
   const handleKeyDown = useCallback((e) => {
+    if (skillKeyRef.current(e)) return;
     if (atMentionActive && sortedAtMentionResults.length > 0) {
       if (e.key === 'ArrowUp') {
         e.preventDefault();
@@ -148,7 +155,12 @@ export const TextareaPanel = memo(function TextareaPanel({
         }
       }
     }
-  }, [atMentionActive, sortedAtMentionResults, atMentionSelectedIndex, selectedFiles, fileStates, onAtMentionNavigate, onAtMentionSelect, onAtMentionClose, onToggleFile, onSetFileState]);
+    // Enter sends, Shift+Enter starts a new line. Not while an input method is composing.
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      onSend();
+    }
+  }, [onSend, atMentionActive, sortedAtMentionResults, atMentionSelectedIndex, selectedFiles, fileStates, onAtMentionNavigate, onAtMentionSelect, onAtMentionClose, onToggleFile, onSetFileState]);
 
   const handleSend = useCallback(() => { onSend(); }, [onSend]);
 
@@ -277,6 +289,7 @@ export const TextareaPanel = memo(function TextareaPanel({
       selectedFiles={selectedFiles}
       fileStates={fileStates}
       toolbar={toolbarRow}
+      picker={skills.picker}
     />
   );
 
