@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogScroll,
 } from '../../components/ui/dialog';
 import { Button } from '../../components/ui/button';
 import { PanelButton } from '../../components/instrument/PanelButton';
@@ -139,7 +140,7 @@ export function RunJobDialog({ open, onOpenChange, repoPath, recipe = null }) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden">
+        <DialogScroll className="flex flex-col gap-3 overflow-x-hidden">
           <label htmlFor="job-name" className="flex items-center gap-3">
             <span className="engraved-label w-12 shrink-0">Name</span>
             <span className="relative min-w-0 flex-1">
@@ -219,7 +220,7 @@ export function RunJobDialog({ open, onOpenChange, repoPath, recipe = null }) {
               </div>
             </li>
           </ol>
-        </div>
+        </DialogScroll>
 
         {/* Jobs are spawned with each CLI's auto-approve flag (agent_runner
             commands.rs), so nothing stops a tool call. Said before Run. */}

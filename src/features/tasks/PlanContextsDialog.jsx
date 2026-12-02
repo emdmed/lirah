@@ -11,6 +11,7 @@ import {
   DialogEmpty,
   DialogRow,
   DialogField,
+  DialogScroll,
 } from '../../components/ui/dialog';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -63,7 +64,7 @@ export function PlanContextsDialog({ open, onOpenChange }) {
             {contexts.length === 0 ? (
               <DialogEmpty>No contexts yet. Click "Add context" to create one.</DialogEmpty>
             ) : (
-              <div className="-mx-3 min-h-0 overflow-y-auto">
+              <DialogScroll items="[data-row]" className="-mx-3">
                 {contexts.map((c) => {
                   const isDefault = c.id === defaultId;
                   const canRemove = contexts.length > 1;
@@ -114,7 +115,7 @@ export function PlanContextsDialog({ open, onOpenChange }) {
                     />
                   );
                 })}
-              </div>
+              </DialogScroll>
             )}
           </div>
 

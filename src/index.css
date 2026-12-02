@@ -1517,7 +1517,20 @@ body {
   color: var(--color-muted-foreground);
 }
 
-/* An empty list: a faint star and one line. */
+/* Under a scrolling body: how much is still below the fold (DialogScroll). */
+.tui-dialog-more {
+  position: absolute;
+  inset: auto 0 0;
+  padding-top: 3px;
+  border-top: 1px solid var(--ins-edge);
+  font-size: var(--font-xs);
+  line-height: 15px;
+  text-align: right;
+  color: var(--color-muted-foreground);
+  background: var(--pane-bg);
+  pointer-events: none;
+}
+
 /* Actions are italic verbs and the solid ink primary (no brackets); a
    destructive one draws a fault hairline. */
 .tui-dialog [data-slot="dialog-footer"] .ins-key-danger {

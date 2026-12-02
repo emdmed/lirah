@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogDescription, DialogGroup, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogGroup, DialogHeader, DialogScroll, DialogTitle } from '@/components/ui/dialog'
 import { Keycap } from './instrument/Keycap'
 import { shortcutsByCategory } from '../lib/shortcuts'
 import { Fig15Keys } from './Fig15Keys'
@@ -78,14 +78,14 @@ export function KeyboardShortcutsDialog({ open, onOpenChange, section }) {
           <DialogDescription className='text-xs'>Every shortcut, grouped by where it works.</DialogDescription>
         </DialogHeader>
 
-        <div className='flex min-h-0 flex-col gap-5 overflow-y-auto pr-2'>
+        <DialogScroll items='[data-row]' className='flex flex-col gap-5 pr-2'>
           <Fig15Keys />
           {SECTIONS.map(({ category, items }) => (
             <section key={category} ref={category === section ? sectionRef : undefined} className='flex flex-col gap-1'>
               <DialogGroup label={category} />
               <ul className='flex flex-col'>
                 {items.map((shortcut) => (
-                  <li key={shortcut.id} className='flex items-center gap-2.5 py-1 text-xs'>
+                  <li key={shortcut.id} data-row className='flex items-center gap-2.5 py-1 text-xs'>
                     <span className='shrink-0 truncate text-foreground'>{shortcut.description}</span>
                     <span aria-hidden='true' className='min-w-3 flex-1 translate-y-[3px] border-b border-dotted border-[var(--ins-edge-strong)]' />
                     <KeyCombo
@@ -101,7 +101,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange, section }) {
               {category === 'Workspace pane' && <GlyphLegend />}
             </section>
           ))}
-        </div>
+        </DialogScroll>
       </DialogContent>
     </Dialog>
   )

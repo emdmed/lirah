@@ -10,6 +10,7 @@ import {
   DialogEmpty,
   DialogRow,
   DialogField,
+  DialogScroll,
 } from '../../components/ui/dialog';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -110,7 +111,7 @@ export function ManageTemplatesDialog({ open, onOpenChange }) {
             {templates.length === 0 ? (
               <DialogEmpty>No templates yet. Click "Add Template" to create one.</DialogEmpty>
             ) : (
-              <div className="-mx-3 min-h-0 overflow-y-auto">
+              <DialogScroll items="[data-row]" className="-mx-3">
                 {templates.map((template) => (
                   <DialogRow
                     key={template.id}
@@ -140,7 +141,7 @@ export function ManageTemplatesDialog({ open, onOpenChange }) {
                     )}
                   />
                 ))}
-              </div>
+              </DialogScroll>
             )}
           </div>
 

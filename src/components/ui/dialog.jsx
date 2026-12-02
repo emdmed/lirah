@@ -247,6 +247,7 @@ function DialogEmpty({ className, children }) {
 function DialogRow({ name, preview, actions, selected, onClick }) {
   return (
     <div
+      data-row
       onClick={onClick}
       className={`flex items-center justify-between gap-3 py-1.5 pl-3.5 pr-2 ${
         selected ? 'ins-row-selected' : 'hover:bg-[color-mix(in_srgb,var(--color-foreground)_5%,transparent)]'
@@ -260,6 +261,43 @@ function DialogRow({ name, preview, actions, selected, onClick }) {
         <div className="flex items-center gap-1 ml-2" onClick={(e) => e.stopPropagation()}>
           {actions}
         </div>
+      )}
+    </div>
+  );
+}
+
+// A scrolling body that says how much is under the fold: "12 more below",
+// counting `items` (a selector for its rows) when given, else "more below".
+// The line lies over the body's last pixels instead of taking a row, so
+// reaching the end can't change the height and scroll back.
+function DialogScroll({ className, items, children, ...props }) {
+  const ref = React.useRef(null)
+  const [below, setBelow] = React.useState(null)
+  const measure = React.useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    if (el.scrollHeight - el.scrollTop - el.clientHeight <= 1) return setBelow(null)
+    if (!items) return setBelow(0)
+    const edge = el.getBoundingClientRect().bottom
+    setBelow([...el.querySelectorAll(items)].filter((n) => n.getBoundingClientRect().top >= edge - 1).length)
+  }, [items])
+  // Rows come and go with filters and edits: measure after every render.
+  React.useEffect(measure)
+  React.useEffect(() => {
+    const el = ref.current
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [measure])
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={ref} onScroll={measure} className={cn("min-h-0 flex-1 overflow-y-auto", className)} {...props}>
+        {children}
+      </div>
+      {below != null && (
+        <p className="tui-dialog-more" aria-hidden="true">
+          {below > 0 ? `${below} more below` : "more below"}
+        </p>
       )}
     </div>
   );
@@ -304,6 +342,7 @@ export {
   DialogRow,
   DialogField,
   DialogFacts,
+  DialogScroll,
   DialogTrigger,
   DialogClose,
   DialogContent,
