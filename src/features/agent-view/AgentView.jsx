@@ -1,12 +1,11 @@
 import { Children, isValidElement, lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Picture } from '@/components/icons';
-import { ContextMoon } from '@/components/instrument/ContextMoon';
 import { Keycap } from '@/components/instrument/Keycap';
+import { EmptyPlate } from '@/components/EmptyState';
 import { Scanner } from '@/components/instrument/Scanner';
-import { getContextFill } from '@/config/models';
 import { formatDuration, formatTimer } from '@/lib/formatDuration';
 import { lastSepIndex } from '@/utils/pathUtils';
-import { useTokenUsageValue } from '../token-budget/tokenUsageStore';
+import { useSetting } from '../settings/settingsStore';
 import { editDelta, groupTurns, replyTag } from './transcriptItems';
 import '../markdown/markdown.css';
 import './agentView.css';
@@ -50,7 +49,6 @@ const SGN_MARKS = 16; // past this many steps, neighbours on the same line share
 // Where Claude Code notes an attached image in a prompt, or the path of one pasted in the prompt box.
 const IMAGE = /\[(?:Image #(\d+)|image)\]|\S*\.lirah[\\/]pastes[\\/]\S+/;
 const PROMPT_LINES = 4; // a longer prompt (a pasted log) shows this much until asked
-const FULL_HATCH = 600_000; // a turn this long hatches the whole rule
 const CAPS = 'font-[family-name:var(--font-legend)] uppercase tracking-[.04em]';
 const MUTED = 'text-[var(--av-muted)]';
 const PRE = 'm-0 whitespace-pre-wrap break-words px-2.5 py-1.5 font-mono leading-[1.5]';
@@ -232,7 +230,7 @@ function Run({ tools, live }) {
 
 // `reply` is the text that ends a turn, in full ink; what Claude says on the way is muted.
 const Say = memo(function Say({ item, reply }) {
-  if (item.kind === 'thinking') return <p className={`m-0 max-w-[84ch] whitespace-pre-wrap text-[12px] italic ${MUTED}`}>{item.text}</p>;
+  if (item.kind === 'thinking') return <p className={`m-0 max-w-[var(--av-measure)] whitespace-pre-wrap text-[12px] italic ${MUTED}`}>{item.text}</p>;
   if (item.kind === 'marker') {
     return (
       <div className={`flex items-center gap-2 ${MUTED}`} role="separator">
@@ -243,7 +241,7 @@ const Say = memo(function Say({ item, reply }) {
     );
   }
   return (
-    <div className={`max-w-[84ch] ${reply ? 'av-reply' : `av-note ${MUTED}`}`}>
+    <div className={`max-w-[var(--av-measure)] ${reply ? 'av-reply' : `av-note ${MUTED}`}`}>
       {reply && <i className="av-body rounded-full" data-state="reply" />}
       <div className="markdown-body" style={{ color: 'inherit', margin: 0 }}>
         <Suspense fallback={<p className="whitespace-pre-wrap">{item.text}</p>}>
@@ -283,12 +281,13 @@ const Turn = memo(function Turn({ turn, now }) {
   // The reply is the text that ends the turn; a marker after it does not take that away.
   const replyAt = turn.steps.findLastIndex((step) => step.item?.kind !== 'marker');
   return (
-    <section className="av-turn" data-turn={turn.n} data-live={live || undefined}>
+    <section className="av-turn" data-turn={turn.n} data-live={live || undefined} data-pending={turn.pending}>
       <header className="av-plate">
         <span className="av-tno">{turn.prompt ? <>T<i>/</i>{String(turn.n).padStart(2, '0')}</> : 'resumed'}</span>
         {live && <span className="av-tag">running</span>}
-        <span className="av-hatch">{ms > 0 && <i style={{ width: `${Math.min(100, (ms / FULL_HATCH) * 100)}%` }} />}</span>
-        {!live && ms >= 1000 && <span>{formatDuration(ms)}</span>}
+        {turn.pending && <span className="av-tag ins-pulse">{turn.pending}</span>}
+        <span className="av-hatch" />
+        {ms >= 1000 && <span>{live ? formatTimer(ms) : formatDuration(ms)}</span>}
         {turn.start && <span>{clock(turn.start)}</span>}
       </header>
       {turn.prompt && <Prompt text={turn.prompt.text} skill={turn.prompt.skill} />}
@@ -306,28 +305,6 @@ const Turn = memo(function Turn({ turn, now }) {
     </section>
   );
 });
-
-// Reads the usage store itself, so its ticks redraw this card and nothing above it.
-function Papers({ project, sessionFile, startedAt, tokenUsageStore }) {
-  const usage = useTokenUsageValue(tokenUsageStore);
-  const model = usage?.last_model || usage?.model;
-  const contextRatio = getContextFill(usage)?.ratio;
-  const session = sessionFile?.slice(baseAt(sessionFile), baseAt(sessionFile) + 8);
-  return (
-    <section className="av-papers">
-      <div>
-        <div className="ins-name text-[32px] leading-[1.1]">Claude</div>
-        {project && <div className={MUTED}>{project}</div>}
-      </div>
-      <dl>
-        {session && <><dt>session</dt><dd>{session}</dd></>}
-        {model && <><dt>model</dt><dd>{model}</dd></>}
-        {startedAt && <><dt>started</dt><dd>{clock(startedAt)}</dd></>}
-        {contextRatio != null && <><dt>context</dt><dd><ContextMoon ratio={contextRatio} size={11} />{Math.round(contextRatio * 100)}%</dd></>}
-      </dl>
-    </section>
-  );
-}
 
 // What Claude is doing, from the newest row.
 function doing(turn) {
@@ -390,19 +367,24 @@ function useNow(active) {
  * useAgentView). `color` is the terminal's ink; `palette` is the terminal's
  * theme, whose colours mark what changes, what looks and code.
  */
-export function AgentView({ items, working, color, palette, project, sessionFile, tokenUsageStore, onInterrupt, onClear }) {
+export function AgentView({ items, pending, working, color, palette, onInterrupt, onClear }) {
   const scroller = useRef(null);
+  const [width] = useSetting('agentViewWidth');
   const [atEnd, setAtEnd] = useState(true);
   const [current, setCurrent] = useState(null);
   const now = useNow(working);
   const all = useMemo(() => groupTurns(items), [items]);
   const turns = all.slice(-MAX_TURNS);
   const lastN = turns.at(-1)?.n;
+  // A prompt just sent shows at once, as the turn it will be, until the transcript holds it.
+  // Sent while idle, the hook reports the turn before the transcript holds its prompt: the work is this prompt's, not the last turn's.
+  const early = working && pending[0]?.queued === false;
+  const unsettled = pending.map(({ text, queued }, i) => ({ n: (lastN ?? 0) + 1 + i, prompt: { text }, steps: [], pending: early && i === 0 ? undefined : queued || early ? 'queued' : 'sending' }));
 
   useLayoutEffect(() => {
     const el = scroller.current;
     if (atEnd) el.scrollTop = el.scrollHeight;
-  }, [items, working, atEnd]);
+  }, [items, pending, working, atEnd]);
 
   const turnAt = (n) => scroller.current.querySelector(`[data-turn="${n}"]`);
   const jump = (n) => {
@@ -429,11 +411,11 @@ export function AgentView({ items, working, color, palette, project, sessionFile
 
   // --grow-overlay: a prompt box grown past one line lies over the terminal's last rows (Layout); the view ends above it.
   return (
-    <div data-agent-view className="av absolute inset-0 z-10 flex flex-col pb-[calc(10px+var(--grow-overlay,0px))] text-[12px]" style={{ '--av-ink': color ?? 'var(--color-foreground)', '--av-act': palette?.magenta, '--av-look': palette?.blue, '--av-code': palette?.cyan }}>
+    <div data-agent-view data-width={width} className="av absolute inset-0 z-10 flex flex-col pb-[calc(10px+var(--grow-overlay,0px))] text-[12px]" style={{ '--av-ink': color ?? 'var(--color-foreground)', '--av-act': palette?.magenta, '--av-look': palette?.blue, '--av-code': palette?.cyan }}>
       <div ref={scroller} data-pane-focus tabIndex={0} className="relative min-h-0 flex-1 overflow-y-auto px-[14px] pb-5 pt-[10px] outline-none" onScroll={onScroll} onKeyDown={onKeyDown}>
-        {all.length <= MAX_TURNS && <Papers project={project} sessionFile={sessionFile} startedAt={all[0]?.start} tokenUsageStore={tokenUsageStore} />}
-        {turns.length === 0 && <p className={`m-0 ${MUTED}`}>No turns yet. Type to prompt.</p>}
-        {turns.map((turn) => <Turn key={turn.n} turn={turn} now={working && turn.n === lastN ? now : undefined} />)}
+        {turns.length + unsettled.length === 0 && <EmptyPlate className="h-full content-center" title="No turns yet" description="Type to prompt. Claude's work shows here, turn by turn." keys={['Alt', 'G']} keyLabel="terminal" />}
+        {turns.map((turn) => <Turn key={turn.n} turn={turn} now={working && !early && turn.n === lastN ? now : undefined} />)}
+        {unsettled.map((turn, i) => <Turn key={turn.n} turn={turn} now={early && i === 0 ? now : undefined} />)}
       </div>
       {turns.length > 0 && (
         <LiveLine turns={turns} working={working} now={now} current={current ?? lastN} atEnd={atEnd} onJump={jump} onLatest={() => scroller.current.scrollTo({ top: scroller.current.scrollHeight })} onInterrupt={onInterrupt} onClear={onClear} />

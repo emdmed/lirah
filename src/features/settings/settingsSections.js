@@ -83,6 +83,11 @@ export const SETTINGS_ROWS = [
     words: 'agent view chat messages conversation transcript native terminal hide tool calls diff',
   },
   {
+    id: 'agent-view-width', section: 'agent', kind: 'choice', key: 'agentViewWidth',
+    label: 'Agent view width', hint: 'How wide the centred column of turns is. Full spans the pane.',
+    words: 'agent view width column measure narrow medium wide full centre center line length',
+  },
+  {
     id: 'plan-contexts', section: 'agent', kind: 'custom', label: 'Plan contexts',
     words: 'plan contexts tasks backlog skill grill instructions prompt planning',
   },
@@ -109,7 +114,7 @@ export const SETTINGS_ROWS = [
   {
     id: 'guilloche', section: 'appearance', kind: 'custom', label: 'Guilloché',
     hint: 'Faint engine-turned lines engraved on the panels. Terminal screens stay plain.',
-    words: 'guilloche guilloché engraving pattern regalia royal waves swell current moire moiré',
+    words: 'guilloche guilloché engraving pattern regalia royal waves swell current moire moiré tide hatch crosshatch dither bayer texture',
   },
   {
     id: 'scene', section: 'appearance', kind: 'custom', label: 'Scene',

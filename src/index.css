@@ -489,9 +489,15 @@ select option { background-color: var(--ins-raised); color: var(--color-foregrou
 :root[data-guilloche="swell"] { --guilloche: url("/royal/guilloche-swell-dark.svg"); --guilloche-size: 480px 240px; }
 :root[data-guilloche="current"] { --guilloche: url("/royal/guilloche-current-dark.svg"); --guilloche-size: 480px 240px; }
 :root[data-guilloche="moire"] { --guilloche: url("/royal/guilloche-moire-dark.svg"); --guilloche-size: 480px 120px; }
+:root[data-guilloche="tide"] { --guilloche: url("/royal/guilloche-tide-dark.svg"); --guilloche-size: 480px 420px; }
+:root[data-guilloche="hatch"] { --guilloche: url("/royal/guilloche-hatch-dark.svg"); --guilloche-size: 40px 480px; }
+:root[data-guilloche="dither"] { --guilloche: url("/royal/guilloche-dither-dark.svg"); --guilloche-size: 48px 576px; }
 :root[data-theme="light"][data-guilloche="swell"] { --guilloche: url("/royal/guilloche-swell-light.svg"); }
 :root[data-theme="light"][data-guilloche="current"] { --guilloche: url("/royal/guilloche-current-light.svg"); }
 :root[data-theme="light"][data-guilloche="moire"] { --guilloche: url("/royal/guilloche-moire-light.svg"); }
+:root[data-theme="light"][data-guilloche="tide"] { --guilloche: url("/royal/guilloche-tide-light.svg"); }
+:root[data-theme="light"][data-guilloche="hatch"] { --guilloche: url("/royal/guilloche-hatch-light.svg"); }
+:root[data-theme="light"][data-guilloche="dither"] { --guilloche: url("/royal/guilloche-dither-light.svg"); }
 :root[data-scene="dunes"] { --scene: url("/royal/guilloche-scene-dunes-dark.svg"); --scene-size: 720px 140px; }
 :root[data-scene="peaks"] { --scene: url("/royal/guilloche-scene-peaks-dark.svg"); --scene-size: 720px 160px; }
 :root[data-scene="sea"] { --scene: url("/royal/guilloche-scene-sea-dark.svg"); --scene-size: 240px 110px; }

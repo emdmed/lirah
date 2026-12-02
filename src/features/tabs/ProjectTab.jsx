@@ -45,7 +45,7 @@ import { useFileSymbols } from "../file-analysis/useFileSymbols";
 import { useTokenUsage } from "../token-budget/useTokenUsage";
 import { useTokenUsageValue } from "../token-budget/tokenUsageStore";
 import { useTypeChecker } from "../../hooks/useTypeChecker";
-import { usePromptSender } from "../../hooks/usePromptSender";
+import { clearCliInput, usePromptSender } from "../../hooks/usePromptSender";
 import { usePromptStore } from "../../hooks/usePromptStore";
 import { usePromptDraft } from "../../hooks/usePromptDraft";
 import { getDraft } from "../../lib/promptDrafts";
@@ -810,6 +810,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
       const data = terminalRef.current?.bracketedPaste?.()
         ? `\x1b[200~${text.replace(/\x1b/g, '')}\x1b[201~`
         : text;
+      await clearCliInput(sessionId);
       await invoke('write_to_terminal', { sessionId, data });
       await new Promise((resolve) => setTimeout(resolve, 500));
       await invoke('write_to_terminal', { sessionId, data: '\r' });
@@ -937,6 +938,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
   const sendCliCommand = useCallback(async (command) => {
     if (!terminalSessionId) return;
     try {
+      await clearCliInput(terminalSessionId);
       await invoke('write_to_terminal', { sessionId: terminalSessionId, data: command });
       setTimeout(async () => {
         try {
@@ -1320,7 +1322,6 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
           onToggleCompaction={!textareaVisible && compaction.compactionAvailable && settings.selectedCli === 'claude-code' ? compaction.toggleCompaction : undefined}
           onAgentViewChange={handleAgentViewChange}
           onClearContext={handleClearContext}
-          tokenUsageStore={tokenUsageStore}
           master={master}
           plan={planHost ? tabDisplayName({ customLabel, label, projectPath }, bookmarks) : undefined}
           onPlanBack={planHost ? planBack : undefined}

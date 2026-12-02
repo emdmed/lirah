@@ -3,7 +3,7 @@
 // toast. Each action returns the reply data, or throws an Error whose message
 // goes back to the CLI.
 
-import { getSettings, sanitize, setSetting, SETTINGS_DEFAULTS } from '../settings/settingsStore';
+import { AGENT_VIEW_WIDTHS, getSettings, sanitize, setSetting, SETTINGS_DEFAULTS } from '../settings/settingsStore';
 import { SETTINGS_ROWS } from '../settings/settingsSections';
 import { TAB_CLIS } from '../../lib/agentClis';
 import { SCROLLBACK_OPTIONS } from '../../lib/terminalPrefs';
@@ -31,6 +31,7 @@ const CHOICES = {
   agentVoice: ['plain', 'off'],
   codeComments: ['decisions', 'off'],
   lampStyle: ['reticle', 'gem', 'mon'],
+  agentViewWidth: AGENT_VIEW_WIDTHS,
 };
 
 // Settings the CLI may touch: those with a row in the Settings dialog.

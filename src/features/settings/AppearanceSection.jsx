@@ -70,6 +70,9 @@ const GUILLOCHE_OPTIONS = [
   { value: 'swell', label: 'swell', title: 'The waves on a long roll, packed into slanting bands' },
   { value: 'current', label: 'current', title: 'Waves drifting irregularly, like a current' },
   { value: 'moire', label: 'moiré', title: 'Two sets of waves crossing, in moiré' },
+  { value: 'tide', label: 'tide', title: 'Wave lines, heavy and rolling, then fine and flat' },
+  { value: 'hatch', label: 'hatch', title: 'Ruled hairlines that swell into a fine cross-hatch' },
+  { value: 'dither', label: 'dither', title: 'Bayer dither in fine pips, gathering and thinning' },
 ];
 
 const SCENE_OPTIONS = [
@@ -116,7 +119,7 @@ export function AppearanceSection({ active, showTitleBar, onShowTitleBarChange }
         <Detent label={lampRow.label} value={lampStyle} options={LAMP_OPTIONS} onChange={setLampStyle} className="w-48" />
       </Row>
       <Row id={guillocheRow.id} sectionId="appearance" label={guillocheRow.label} hint={guillocheRow.hint}>
-        <Detent label={guillocheRow.label} value={guilloche} options={GUILLOCHE_OPTIONS} onChange={setGuilloche} className="w-80" />
+        <Detent label={guillocheRow.label} value={guilloche} options={GUILLOCHE_OPTIONS} onChange={setGuilloche} className="w-[32rem]" />
       </Row>
       <Row id={sceneRow.id} sectionId="appearance" label={sceneRow.label} hint={sceneRow.hint}>
         <Detent label={sceneRow.label} value={scene} options={SCENE_OPTIONS} onChange={setScene} className="w-64" />

@@ -6,6 +6,7 @@
    the terminal's (set inline, the accent until then): your words in the
    accent, steps that change something, steps that only look, and code. */
 .av {
+  --av-measure: 84ch; /* settings.agentViewWidth, as data-width */
   --av-you: var(--color-primary);
   --av-act: var(--color-primary);
   --av-look: var(--av-muted);
@@ -25,19 +26,22 @@
 .av-key { color: var(--av-muted); font-size: 11px; white-space: nowrap; }
 .av-key:hover { color: var(--av-ink); }
 
+.av[data-width="narrow"] { --av-measure: 68ch; }
+.av[data-width="wide"] { --av-measure: 110ch; }
+.av[data-width="full"] { --av-measure: 100%; }
+
 /* Turn plate: the number, the turn's length as hatching (full width is ten minutes), the clock. */
-/* The plate, the steps and their wells span the pane and share its right edge; only prose keeps a measure. */
-.av-turn { padding: 30px 0 12px; }
+/* A turn is one centred column at the prose measure; the plate, the steps and their wells share its edges. */
+.av-turn { max-width: calc(var(--av-measure) + 22px); margin-inline: auto; padding: 30px 0 12px; }
 .av-plate { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: var(--av-muted); font: 400 11px var(--font-legend); letter-spacing: .04em; text-transform: uppercase; }
 .av-tno { font-size: 13px; font-weight: 500; color: var(--av-ink); }
 .av-tno i { margin: 0 2px; font-style: normal; color: var(--av-muted); }
 .av-tag { padding: 0 6px; background: var(--ins-lamp); color: var(--av-bg); font-size: 10px; line-height: 15px; }
 .av-hatch { flex: 1; height: 7px; border-bottom: 1px solid var(--av-mark); }
-.av-hatch i { display: block; height: 100%; min-width: 10px; background: repeating-linear-gradient(115deg, var(--av-mark) 0 1.5px, transparent 1.5px 6px); }
-.av-turn[data-live] .av-hatch i { background: repeating-linear-gradient(115deg, var(--ins-lamp) 0 1.5px, transparent 1.5px 6px); }
 /* Your words are large, in a box tinted with the accent, so each turn opens on a block no step or reply looks like.
    The box starts on the steps' column; the chevron stands on the spine. They are the reply's size and measure, a weight up. */
-.av-prompt { display: flex; color: var(--av-ink); max-width: calc(84ch + 22px); font-size: 12px; font-weight: 500; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.av-turn[data-pending] .av-prompt { opacity: .6; }
+.av-prompt { display: flex; color: var(--av-ink); max-width: calc(var(--av-measure) + 22px); font-size: 12px; font-weight: 500; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* An attached image in a prompt: the picture icon and its number, in the prompt's own type. The icon's frame is as tall as the capitals and sits on their line. */
 .av-img { white-space: nowrap; }
 .av-img svg { display: inline; margin-right: 4px; vertical-align: -3px; }
@@ -128,13 +132,6 @@
   .av-fan-rows { padding-left: 0; }
   .av-fan-rows .av-body { display: block; }
 }
-
-/* Session papers: the agent's name and its facts, with crop ticks. */
-.av-papers { --t: linear-gradient(var(--av-mark) 0 0); display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 40px; max-width: calc(84ch + 22px); padding: 14px 16px;
-  background: var(--t) 0 0 / 9px 1px, var(--t) 0 0 / 1px 9px, var(--t) 100% 0 / 9px 1px, var(--t) 100% 0 / 1px 9px, var(--t) 0 100% / 9px 1px, var(--t) 0 100% / 1px 9px, var(--t) 100% 100% / 9px 1px, var(--t) 100% 100% / 1px 9px; background-repeat: no-repeat; }
-.av-papers dl { display: grid; grid-template-columns: auto auto; gap: 1px 18px; margin: 0; font-size: 12px; }
-.av-papers dt { color: var(--av-muted); font: 400 11px/1.7 var(--font-legend); letter-spacing: .04em; text-transform: uppercase; }
-.av-papers dd { display: flex; align-items: center; gap: 6px; margin: 0; }
 
 /* Live line and the fingerprint: one bar per turn, as wide as the turn was long. */
 .av-live { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 12px; border-top: 1px solid var(--av-edge); color: var(--av-muted); font-size: 11px; min-width: 0; }

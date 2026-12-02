@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { cn } from '@/lib/utils';
 
-// An ordered choice of 3-5 steps (detail level, a size): labels over ticks on
+// An ordered choice of a few steps (detail level, a size): labels over ticks on
 // a well rail, with the meter's star as the needle. A radiogroup with roving
 // focus: arrows step, Home/End jump. Handled keys don't bubble, so it can sit
 // inside a list that has its own key bindings.

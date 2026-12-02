@@ -58,6 +58,8 @@ export const SETTINGS_DEFAULTS = {
   promptBoxOnStart: false,
   // Claude Code's conversation as rows over its terminal (features/agent-view).
   agentView: false,
+  // How wide its column of turns is (AGENT_VIEW_WIDTHS; agentView.css [data-width]).
+  agentViewWidth: 'medium',
   // Per tab, seeded: whether the prompt's context list is open.
   contextChipsOpen: true,
   // The right sidebar: its dragged width (0 until dragged) and half-window mode.
@@ -210,9 +212,10 @@ function cleanPlugin(item) {
   };
 }
 
-export const GUILLOCHE_PATTERNS = ['off', 'waves', 'swell', 'current', 'moire'];
+export const GUILLOCHE_PATTERNS = ['off', 'waves', 'swell', 'current', 'moire', 'tide', 'hatch', 'dither'];
 export const SCENES = ['off', 'dunes', 'peaks', 'sea'];
 export const LAMP_STYLES = ['reticle', 'gem', 'mon'];
+export const AGENT_VIEW_WIDTHS = ['narrow', 'medium', 'wide', 'full'];
 
 // Keys whose value needs more than a type check. Each returns the cleaned
 // value, or undefined to keep the default.
@@ -226,6 +229,7 @@ const VALIDATORS = {
   guilloche: (v) => (GUILLOCHE_PATTERNS.includes(v) ? v : undefined),
   scene: (v) => (SCENES.includes(v) ? v : undefined),
   lampStyle: (v) => (LAMP_STYLES.includes(v) ? v : undefined),
+  agentViewWidth: (v) => (AGENT_VIEW_WIDTHS.includes(v) ? v : undefined),
   agentVoice: (v) => (v === 'plain' || v === 'off' ? v : undefined),
   codeComments: (v) => (v === 'decisions' || v === 'off' ? v : undefined),
   sidebarSection: (v) => (v === 'tabs' || v === 'files' ? v : undefined),

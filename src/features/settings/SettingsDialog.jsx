@@ -34,6 +34,7 @@ const PlanContextsDialog = lazyNamed(() => import('../tasks/PlanContextsDialog')
 const CLI_OPTIONS = TAB_CLIS.map((c) => ({ value: c.id, label: c.title, short: c.process }));
 const VOICE_OPTIONS = [{ value: 'plain', label: 'Plain' }, { value: 'off', label: 'Off' }];
 const COMMENT_OPTIONS = [{ value: 'decisions', label: 'Decisions' }, { value: 'off', label: 'Off' }];
+const WIDTH_OPTIONS = [{ value: 'narrow', label: 'Narrow' }, { value: 'medium', label: 'Medium' }, { value: 'wide', label: 'Wide' }, { value: 'full', label: 'Full' }];
 const cliLabel = (v) => CLI_OPTIONS.find((o) => o.value === v)?.label ?? v;
 
 // The auto commit shortcut, as the hint bar shows it.
@@ -83,6 +84,7 @@ export function SettingsDialog({
   const [compactionHook, setCompactionHook] = useSetting('compactionHook');
   const [promptBoxOnStart, setPromptBoxOnStart] = useSetting('promptBoxOnStart');
   const [agentView, setAgentView] = useSetting('agentView');
+  const [agentViewWidth, setAgentViewWidth] = useSetting('agentViewWidth');
   const [agentControl, setAgentControl] = useSetting('agentControl');
   const [agentVoice, setAgentVoice] = useSetting('agentVoice');
   const [codeComments, setCodeComments] = useSetting('codeComments');
@@ -249,10 +251,11 @@ export function SettingsDialog({
                     <ToggleRow row={ROW['launch-on-switch']} value={launchOnTabSwitch} onChange={setLaunchOnTabSwitch} disabled={!autoLaunchCli} />
                     <StartupRow projectPath={projectPath} workspaceId={workspaceId} />
                   </Group>
-                  <Group label="Prompt" sectionId="agent" rows={['keep-context', 'prompt-box', 'agent-view']}>
+                  <Group label="Prompt" sectionId="agent" rows={['keep-context', 'prompt-box', 'agent-view', 'agent-view-width']}>
                     <ToggleRow row={ROW['keep-context']} value={keepFilesAfterSend} onChange={setKeepFilesAfterSend} />
                     <ToggleRow row={ROW['prompt-box']} value={promptBoxOnStart} onChange={setPromptBoxOnStart} />
                     <ToggleRow row={ROW['agent-view']} value={agentView} onChange={setAgentView} />
+                    <ChoiceRow row={ROW['agent-view-width']} value={agentViewWidth} options={WIDTH_OPTIONS} onChange={setAgentViewWidth} />
                   </Group>
                   <Group label="Tasks" sectionId="agent" rows={['plan-contexts', 'task-format']}>
                     <PlanContextsRow />

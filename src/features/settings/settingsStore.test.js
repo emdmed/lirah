@@ -111,6 +111,8 @@ describe('settingsStore', () => {
     const s = await fresh();
     expect(s.sanitize({ guilloche: 'current', lampStyle: 'gem' })).toMatchObject({ guilloche: 'current', lampStyle: 'gem' });
     expect(s.sanitize({ guilloche: 'bogus', lampStyle: 'disco' })).toMatchObject({ guilloche: 'off', lampStyle: 'reticle' });
+    expect(s.sanitize({ agentViewWidth: 'wide' }).agentViewWidth).toBe('wide');
+    expect(s.sanitize({ agentViewWidth: '200px' }).agentViewWidth).toBe('medium');
   });
 
   it('carries the old guilloché nugget over as waves', async () => {

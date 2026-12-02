@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useSetting } from '../settings/settingsStore';
 import { getAgentHookState, getAgentHookVersion, getAgentTranscript, settleIfInterrupted, subscribeAgentHooks } from '../tabs/agentHookState';
@@ -10,9 +10,43 @@ import { noteSkills } from './skills';
 const NONE = [];
 
 const asides = createEmitter();
-/** Tells the agent view that `text` was sent to this session's TUI, so it can step aside for a command's menu. */
+const sends = createEmitter();
+/** Tells the agent view that `text` was sent to this session's TUI, so it can show the prompt at once, or step aside for a command's menu. */
 export function agentViewSent(sessionId, text) {
   if (isTuiCommand(text)) asides.emit(sessionId);
+  // A slash command may never reach the transcript as a prompt.
+  else if (!/^\s*\//.test(text)) sends.emit(sessionId, text);
+}
+
+// Prompts sent from the prompt box that the transcript does not hold yet, as
+// `{ text, queued }`: typed but not submitted, or queued behind a running turn.
+function usePending(sessionId, items, working) {
+  const prompts = useMemo(() => items.reduce((n, item) => n + (item.kind === 'prompt'), 0), [items]);
+  const promptsRef = useRef(prompts);
+  promptsRef.current = prompts;
+  const workingRef = useRef(working);
+  workingRef.current = working;
+  // `base` is the prompt count at the first send; each prompt past it settles one text.
+  const [sent, setSent] = useState(null);
+  useEffect(() => {
+    setSent(null);
+    return sends.subscribe((id, text) => {
+      if (id === sessionId) setSent((s) => ({ base: s?.base ?? promptsRef.current, texts: [...(s?.texts ?? []), { text, queued: workingRef.current }] }));
+    });
+  }, [sessionId]);
+  // A /clear drops below the base.
+  const pending = sent && prompts >= sent.base ? sent.texts.slice(prompts - sent.base) : NONE;
+  const settled = sent && pending.length === 0;
+  useEffect(() => {
+    if (settled) setSent(null);
+  }, [settled]);
+  // An idle agent takes a prompt within seconds; one that never lands (Esc in the TUI) must not stay up.
+  useEffect(() => {
+    if (!sent || working) return;
+    const timer = setTimeout(() => setSent(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [sent, working]);
+  return pending;
 }
 
 // The rows of a terminal session's Claude transcript, read as the file grows.
@@ -70,6 +104,7 @@ export function useAgentView({ sessionId, cli, running, visible, hostRef }) {
   useSyncExternalStore(subscribeAgentHooks, getAgentHookVersion);
   const hookState = sessionId ? getAgentHookState(sessionId) : null;
   const working = hookState?.state === 'working';
+  const pending = usePending(sessionId, items, working);
 
   const [forcedTerminal, setForcedTerminal] = useState(false);
   // The terminal is up for a slash command's menu or readout; Enter or Esc there closes it.
@@ -147,5 +182,5 @@ export function useAgentView({ sessionId, cli, running, visible, hostRef }) {
     };
   }, [on, visible, shown, working, hostRef, toggle, interrupt]);
 
-  return { on, shown, handoff, items, working, forcedTerminal, toggle, interrupt, sessionFile: sessionId ? getAgentTranscript(sessionId) : null };
+  return { on, shown, handoff, items, pending, working, forcedTerminal, toggle, interrupt };
 }
