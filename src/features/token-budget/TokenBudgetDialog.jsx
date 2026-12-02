@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogField } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogField, DialogFacts } from '@/components/ui/dialog';
 import { Meter } from '@/components/instrument/Meter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -93,17 +93,21 @@ export function TokenBudgetDialog({ open, onOpenChange, projectPath }) {
         fig="14"
         keys={['^', '⇧', 'B']}
         escLabel="cancel"
-        status={<span className="tabular-nums">{currentUsage.total.toLocaleString()} tokens · {cost}</span>}
       >
         <DialogHeader>
           <DialogTitle>Token budget</DialogTitle>
           <DialogDescription className="text-xs">
             Cap the tokens this project spends per day and week.
           </DialogDescription>
-          <p className="truncate font-mono text-xs text-muted-foreground" title={projectPath || undefined}>
-            {projectPath || 'No project'}
-          </p>
         </DialogHeader>
+
+        <DialogFacts
+          facts={[
+            { label: 'Project', value: projectPath || 'No project' },
+            { label: 'This session', value: `${currentUsage.total.toLocaleString()} tokens` },
+            { label: 'Cost', value: cost },
+          ]}
+        />
 
         <div className="flex flex-col gap-4">
           {limitField('budget-daily', 'Daily limit', dailyLimit, setDailyLimit, 'e.g. 100000', 'daily')}

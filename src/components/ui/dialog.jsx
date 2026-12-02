@@ -265,6 +265,27 @@ function DialogRow({ name, preview, actions, selected, onClick }) {
   );
 }
 
+// What a confirm or form acts on, as a sheet: keys in legend type, values in
+// mono; a lamp-toned value is live state. facts is [{ label, value, tone }].
+function DialogFacts({ facts }) {
+  return (
+    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5 border-y border-[var(--ins-edge)] py-2">
+      {facts.map((fact, i) => (
+        <div key={`${fact.label}-${i}`} className="contents">
+          <dt className="engraved-label">{fact.label}</dt>
+          <dd
+            className={`min-w-0 break-words font-mono text-xs tabular-nums ${
+              fact.tone === 'lamp' ? 'text-[var(--ins-lamp)]' : 'text-foreground'
+            }`}
+          >
+            {fact.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 // A form field: a legend label wired to its control, and an optional error.
 function DialogField({ label, htmlFor, error, children }) {
   return (
@@ -282,6 +303,7 @@ export {
   Dialog,
   DialogRow,
   DialogField,
+  DialogFacts,
   DialogTrigger,
   DialogClose,
   DialogContent,

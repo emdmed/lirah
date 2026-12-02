@@ -7,6 +7,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogField,
+  DialogFacts,
 } from '../../components/ui/dialog';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -77,15 +78,7 @@ export function AddBookmarkDialog({ open, onOpenChange, currentPath }) {
             />
           </DialogField>
 
-          <DialogField label="Path" htmlFor="path">
-            <Input
-              id="path"
-              type="text"
-              value={currentPath || ''}
-              readOnly
-              className="text-muted-foreground cursor-default"
-            />
-          </DialogField>
+          <DialogFacts facts={[{ label: 'Path', value: currentPath || '' }]} />
 
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={handleCancel}>
