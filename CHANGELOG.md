@@ -4,6 +4,18 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-02
+
+### Added
+
+- **Slash-command hints** - Typing `/` in the prompt box lists Claude's matching skills and commands with their descriptions; Tab or Enter completes the name. The list comes from the session (agent view on) and is remembered per project.
+
+### Changed
+
+- **Enter sends the prompt** - In the prompt box Enter sends and Shift+Enter starts a new line. Ctrl+Enter still sends.
+- **Agent view from the start** - The view covers the terminal as soon as Claude's session is up, not after the first prompt, and stays up through `/clear`. Its live line has a `[clear]` key (Ctrl+Shift+L).
+- **Agent view: slash commands** - A slash command sent from the prompt box (`/model`, `/resume`, `/context`) shows Claude's terminal for its menu or readout; Enter or Esc there brings the view back. A skill run as a slash command shows as its name and arguments, marked `skill`, not as raw tags.
+
 ## [0.57.0] - 2026-12-01
 
 ### Added
