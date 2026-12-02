@@ -33,7 +33,7 @@ function tagged(Tag) {
     // After a bold number the colon may sit outside it.
     if (bold && typeof rest[0] === 'string') rest[0] = rest[0].replace(/^:?\s*/, '');
     return (
-      <Tag {...props} className={tag.flag ? 'av-flag' : 'av-rec'}>
+      <Tag {...props} className={tag.flag ? 'av-flag' : /^R\d/.test(tag.label) ? 'av-rec' : undefined}>
         <b className="av-tag-no">{/\d/.test(tag.label) && <span className="sr-only">{tag.flag ? 'flag' : 'suggestion'} </span>}{tag.label}</b>
         {tag.rest}{rest}
       </Tag>
@@ -47,7 +47,8 @@ const MAX_TURNS = 40;
 const FOLD_AT = 3; // finished steps in a row that fold into one line
 const OUT_LINES = 8;
 const SGN_MARKS = 16; // past this many steps, neighbours on the same line share a mark
-const IMAGE = /\[(?:Image #(\d+)|image)\]/; // where Claude Code notes an attached image in a prompt
+// Where Claude Code notes an attached image in a prompt, or the path of one pasted in the prompt box.
+const IMAGE = /\[(?:Image #(\d+)|image)\]|\S*\.lirah[\\/]pastes[\\/]\S+/;
 const PROMPT_LINES = 4; // a longer prompt (a pasted log) shows this much until asked
 const FULL_HATCH = 600_000; // a turn this long hatches the whole rule
 const CAPS = 'font-[family-name:var(--font-legend)] uppercase tracking-[.04em]';
@@ -60,6 +61,7 @@ const AGENTS = new Set(['Agent', 'Task']);
 const tookMs = (tool) => (tool.doneAt && tool.at ? tool.doneAt - tool.at : 0);
 const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const baseAt = (path) => lastSepIndex(path) + 1;
+const isAct = (name) => ACTS.has(name) || AGENTS.has(name);
 const stateOf = (item, live) => (item.result === null ? (live ? 'live' : undefined) : item.isError ? 'fault' : undefined);
 
 function Target({ input }) {
@@ -114,11 +116,11 @@ function ToolBody({ item }) {
 function ToolLine({ item, live, open, onToggle }) {
   const state = stateOf(item, live);
   return (
-    <button className="av-row flex w-full min-w-0 items-center gap-2 py-px text-left" aria-expanded={open} onClick={onToggle}>
+    <button className="av-row flex w-full min-w-0 items-center gap-2 py-px text-left" data-live={state === 'live' || undefined} aria-expanded={open} onClick={onToggle}>
       <i className="av-body rounded-full" data-state={state} role={state ? 'img' : undefined} aria-label={state === 'live' ? 'running' : state === 'fault' ? 'failed' : undefined} />
-      <span className={`${CAPS} min-w-[42px] shrink-0 text-[11px] ${MUTED}`}>{item.name}</span>
+      <span className={`${CAPS} av-tool min-w-[42px] shrink-0 text-[11px]`} data-act={isAct(item.name) || undefined}>{item.name}</span>
       <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--av-legend)]"><Target input={item.input} /></span>
-      <span className={`shrink-0 whitespace-nowrap text-[11px] ${MUTED}`}><Readout item={item} /></span>
+      <span className={`shrink-0 whitespace-nowrap text-[11px] ${MUTED}`}>{state === 'live' ? <span className="ins-pulse text-[var(--ins-lamp)]">running</span> : <Readout item={item} />}</span>
     </button>
   );
 }
@@ -166,7 +168,9 @@ function Fold({ tools, live }) {
           ))}
         </span>
         <span className="whitespace-nowrap font-medium">{tools.length} steps</span>
-        <span className={`${CAPS} min-w-0 truncate text-[10px] ${MUTED}`}>{[...kinds].map(([name, n]) => `${n} ${name}`).join(' · ')}</span>
+        <span className={`${CAPS} min-w-0 truncate text-[10px] ${MUTED}`}>
+          {[...kinds].map(([name, n], i) => <span key={name}>{i > 0 && ' · '}<span className="av-tool" data-act={isAct(name) || undefined}>{n} {name}</span></span>)}
+        </span>
         {fails > 0 && <span className="whitespace-nowrap text-[11px] text-[var(--ins-fault)]">{fails} failed</span>}
         <span className={`ml-auto whitespace-nowrap text-[11px] ${MUTED}`}>{ms >= 1000 && formatDuration(ms)}</span>
         <span className="av-key">[{open ? 'fold' : 'unfold'}]</span>
@@ -239,7 +243,7 @@ const Say = memo(function Say({ item, reply }) {
     );
   }
   return (
-    <div className={`max-w-[84ch] ${reply ? '' : `av-note ${MUTED}`}`}>
+    <div className={`max-w-[84ch] ${reply ? 'av-reply' : `av-note ${MUTED}`}`}>
       {reply && <i className="av-body rounded-full" data-state="reply" />}
       <div className="markdown-body" style={{ color: 'inherit', margin: 0 }}>
         <Suspense fallback={<p className="whitespace-pre-wrap">{item.text}</p>}>
@@ -258,12 +262,12 @@ function Prompt({ text: raw, skill }) {
   return (
     <div className="av-prompt">
       <span className="av-chev" aria-hidden="true">❯</span>
-      <span className="min-w-0">
+      <span className="av-said min-w-0">
         {skill && <span className={`${CAPS} mr-2 text-[10px] font-normal ${MUTED}`}>skill</span>}
         <span className={long && !all ? 'av-clamp' : undefined} style={{ '--lines': PROMPT_LINES }}>
           {/* Split on a pattern with one group: odd parts are the image numbers (none for a bare [image]). */}
           {text.split(IMAGE).map((part, i) => (i % 2
-            ? <span key={i} className="av-img" role="img" aria-label={`image ${part ?? ''}`}><Picture size={18} />{part}</span>
+            ? <span key={i} className="av-img" role="img" aria-label={`image ${part ?? ''}`}><Picture size={14} />{part}</span>
             : part))}
         </span>
         {long && <button className="av-key block font-normal" onClick={() => setAll((a) => !a)}>[{all ? 'fold' : 'whole prompt'}]</button>}
@@ -288,11 +292,15 @@ const Turn = memo(function Turn({ turn, now }) {
         {turn.start && <span>{clock(turn.start)}</span>}
       </header>
       {turn.prompt && <Prompt text={turn.prompt.text} skill={turn.prompt.skill} />}
-      {turn.steps.length > 0 && (
+      {(live || turn.steps.length > 0) && (
         <div className="av-steps">
           {turn.steps.map((step, i) => (step.tools
             ? <Run key={step.key} tools={step.tools} live={live} />
             : <Say key={step.key} item={step.item} reply={step.item.kind === 'text' && i === replyAt} />))}
+          {/* Between steps nothing else in the turn moves; a running step spins on its own row. */}
+          {live && !turn.steps.at(-1)?.tools?.some((t) => t.result === null) && (
+            <div className={`av-row ${MUTED}`}><i className="av-body rounded-full" data-state="live" /><span className="ins-pulse">thinking</span></div>
+          )}
         </div>
       )}
     </section>
@@ -379,9 +387,10 @@ function useNow(active) {
 
 /**
  * Claude's conversation as turns, over the terminal it runs in (see
- * useAgentView). `color` is the terminal's ink.
+ * useAgentView). `color` is the terminal's ink; `palette` is the terminal's
+ * theme, whose colours mark what changes, what looks and code.
  */
-export function AgentView({ items, working, color, project, sessionFile, tokenUsageStore, onInterrupt, onClear }) {
+export function AgentView({ items, working, color, palette, project, sessionFile, tokenUsageStore, onInterrupt, onClear }) {
   const scroller = useRef(null);
   const [atEnd, setAtEnd] = useState(true);
   const [current, setCurrent] = useState(null);
@@ -419,7 +428,7 @@ export function AgentView({ items, working, color, project, sessionFile, tokenUs
   };
 
   return (
-    <div data-agent-view className="av absolute inset-0 z-10 flex flex-col pb-[10px] text-[12px]" style={{ '--av-ink': color ?? 'var(--color-foreground)' }}>
+    <div data-agent-view className="av absolute inset-0 z-10 flex flex-col pb-[10px] text-[12px]" style={{ '--av-ink': color ?? 'var(--color-foreground)', '--av-act': palette?.magenta, '--av-look': palette?.blue, '--av-code': palette?.cyan }}>
       <div ref={scroller} data-pane-focus tabIndex={0} className="relative min-h-0 flex-1 overflow-y-auto px-[14px] pb-5 pt-[10px] outline-none" onScroll={onScroll} onKeyDown={onKeyDown}>
         {all.length <= MAX_TURNS && <Papers project={project} sessionFile={sessionFile} startedAt={all[0]?.start} tokenUsageStore={tokenUsageStore} />}
         {turns.length === 0 && <p className={`m-0 ${MUTED}`}>No turns yet. Type to prompt.</p>}

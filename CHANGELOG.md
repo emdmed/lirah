@@ -4,6 +4,14 @@ All notable changes to Lirah will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Paste an image into the prompt box** - A pasted image is saved under `~/.lirah/pastes` and its path goes into the prompt, so the agent reads it (it works in the sandbox too). The agent view shows it as a picture mark.
+
+### Changed
+
+- **Agent view: colour and separation** - Your prompt sits in a box tinted with the theme's accent, so each turn opens on a clear block. Steps that change something and steps that only look take two of the terminal's colours, in the rows and in a folded run's signature. Reply headings are set in the name face over a hairline, code is coloured, and code blocks wrap inside a well.
+
 ## [0.58.0] - 2026-12-02
 
 ### Added

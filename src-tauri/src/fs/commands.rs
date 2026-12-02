@@ -35,6 +35,26 @@ pub fn get_home_dir() -> Result<String, String> {
         .ok_or_else(|| "Could not determine home directory".into())
 }
 
+/// Saves an image pasted into the prompt box and returns its path, for the
+/// prompt to name. Under ~/.lirah, not /tmp: the sandbox gives the agent a private /tmp.
+// shortcut: pasted images are never removed, prune old ones if the folder grows.
+#[tauri::command]
+pub async fn save_pasted_image(bytes: Vec<u8>, ext: String) -> Result<String, String> {
+    crate::ipc::blocking("save_pasted_image", move || {
+        // `ext` comes from the page and ends up in a path.
+        if !["png", "jpeg", "gif", "webp"].contains(&ext.as_str()) {
+            return Err(format!("Unsupported image type: {ext}"));
+        }
+        let dir = crate::util::lirah_dir().ok_or("Could not determine home directory")?.join("pastes");
+        std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create {}: {e}", dir.display()))?;
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+        let path = dir.join(format!("{ms}.{ext}"));
+        std::fs::write(&path, &bytes).map_err(|e| format!("Failed to save image: {e}"))?;
+        Ok(crate::paths::to_app(&path))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn set_file_executable(path: String) -> Result<(), String> {
     crate::ipc::blocking("set_file_executable", move || {

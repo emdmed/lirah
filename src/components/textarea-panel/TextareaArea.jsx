@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { Textarea } from "../ui/textarea";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Button } from "../ui/button";
@@ -6,6 +7,7 @@ import { Send, Undo } from "@/components/icons";
 import { AtMentionModal } from "../../features/at-mention";
 import { useAutoGrow } from "../../hooks/useAutoGrow";
 import { useBlockCaret } from "../../hooks/useBlockCaret";
+import { useToast } from "../../features/toast";
 
 export function TextareaArea({
   textareaRef,
@@ -34,6 +36,24 @@ export function TextareaArea({
   // One line until there is more to show, at any pane width.
   useAutoGrow(textareaRef, value, { maxLines: 8 });
   const { caretRef } = useBlockCaret(textareaRef, value);
+  const { error: toastError } = useToast();
+
+  // A pasted image is saved to a file and its path goes into the prompt, where the agent reads it.
+  // shortcut: the bytes cross as a JSON array, fine for screenshots; send raw bytes if large images get slow.
+  const onPaste = async (e) => {
+    const file = [...e.clipboardData.items].find((i) => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile();
+    if (!file) return;
+    e.preventDefault();
+    try {
+      const path = await invoke('save_pasted_image', { bytes: Array.from(new Uint8Array(await file.arrayBuffer())), ext: file.type.slice(6) });
+      const el = textareaRef.current;
+      const at = el.selectionStart + path.length + 1;
+      onChange(`${el.value.slice(0, el.selectionStart)}${path} ${el.value.slice(el.selectionEnd)}`);
+      requestAnimationFrame(() => el.setSelectionRange(at, at));
+    } catch (error) {
+      toastError(`Image not attached: ${error?.message || error}`);
+    }
+  };
 
   return (
     <div className="relative flex flex-col gap-1">
@@ -58,8 +78,9 @@ export function TextareaArea({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
+            onPaste={onPaste}
             disabled={disabled}
-            placeholder={disabled ? "waiting for terminal session…" : "type a prompt, @ to mention files, / for commands"}
+            placeholder={disabled ? "waiting for terminal session…" : "type a prompt, @ to mention files, / for commands, paste an image"}
             aria-label="Multi-line command input"
             aria-describedby="textarea-instructions"
             rows={1}

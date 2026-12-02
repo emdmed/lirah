@@ -2,8 +2,14 @@
    signature, the fingerprint and the agents' orbits. It covers the terminal but
    is a pane to read, not a screen: it takes the face of the side panes, with
    their guilloché (index.css keeps terminal screens plain), so its wells read
-   as set in. Its inks are mixed from --av-ink (set inline). */
+   as set in. Its inks are mixed from --av-ink (set inline). Its colours are
+   the terminal's (set inline, the accent until then): your words in the
+   accent, steps that change something, steps that only look, and code. */
 .av {
+  --av-you: var(--color-primary);
+  --av-act: var(--color-primary);
+  --av-look: var(--av-muted);
+  --av-code: var(--color-primary);
   --av-bg: var(--ins-panel);
   --av-muted: color-mix(in srgb, var(--av-ink) 64%, var(--av-bg));
   --av-legend: color-mix(in srgb, var(--av-ink) 85%, var(--av-bg));
@@ -21,21 +27,23 @@
 
 /* Turn plate: the number, the turn's length as hatching (full width is ten minutes), the clock. */
 /* The plate, the steps and their wells span the pane and share its right edge; only prose keeps a measure. */
-.av-turn { padding: 22px 0 10px; }
-.av-plate { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; color: var(--av-muted); font: 400 11px var(--font-legend); letter-spacing: .04em; text-transform: uppercase; }
-.av-tno { font-size: 12px; font-weight: 500; color: var(--av-legend); }
+.av-turn { padding: 30px 0 12px; }
+.av-plate { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: var(--av-muted); font: 400 11px var(--font-legend); letter-spacing: .04em; text-transform: uppercase; }
+.av-tno { font-size: 13px; font-weight: 500; color: var(--av-ink); }
 .av-tno i { margin: 0 2px; font-style: normal; color: var(--av-muted); }
 .av-tag { padding: 0 6px; background: var(--ins-lamp); color: var(--av-bg); font-size: 10px; line-height: 15px; }
-.av-hatch { flex: 1; height: 7px; border-bottom: 1px solid var(--av-edge); }
+.av-hatch { flex: 1; height: 7px; border-bottom: 1px solid var(--av-mark); }
 .av-hatch i { display: block; height: 100%; min-width: 10px; background: repeating-linear-gradient(115deg, var(--av-mark) 0 1.5px, transparent 1.5px 6px); }
 .av-turn[data-live] .av-hatch i { background: repeating-linear-gradient(115deg, var(--ins-lamp) 0 1.5px, transparent 1.5px 6px); }
-/* 67ch at 15px ends where the reply's 84ch at 12px does. Your words are large but muted; the agent's reply is small in full ink. */
-.av-prompt { display: flex; color: var(--av-muted); max-width: calc(67ch + 22px); font-size: 15px; font-weight: 500; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Your words are large, in a box tinted with the accent, so each turn opens on a block no step or reply looks like.
+   The box starts on the steps' column; the chevron stands on the spine. They are the reply's size and measure, a weight up. */
+.av-prompt { display: flex; color: var(--av-ink); max-width: calc(84ch + 22px); font-size: 12px; font-weight: 500; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* An attached image in a prompt: the picture icon and its number, in the prompt's own type. The icon's frame is as tall as the capitals and sits on their line. */
 .av-img { white-space: nowrap; }
-.av-img svg { display: inline; margin-right: 4px; vertical-align: -3.5px; }
+.av-img svg { display: inline; margin-right: 4px; vertical-align: -3px; }
 .av-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; }
-.av-chev { width: 22px; flex-shrink: 0; color: var(--av-muted); }
+.av-said { padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--av-you) 36%, var(--av-bg)); background: color-mix(in srgb, var(--av-you) 10%, var(--av-bg)); }
+.av-chev { width: 22px; flex-shrink: 0; padding-top: 7px; color: var(--av-you); }
 .av-turn[data-live] .av-chev { color: var(--ins-lamp); }
 
 /* Replies and notes are one size, a clear step under the prompt; a note differs by its muted ink.
@@ -44,19 +52,30 @@
 .av .markdown-body :is(p, ul, ol, pre, table, blockquote) { margin: 8px 0; }
 .av .markdown-body > :first-child { margin-top: 0; }
 .av .markdown-body > :last-child { margin-bottom: 0; }
-.av .markdown-body :is(h1, h2, h3, h4) { margin: 14px 0 6px; padding: 0; border: 0; font-size: 13px; font-weight: 500; color: inherit; }
+.av .markdown-body :is(h1, h2, h3, h4) { color: inherit; }
+.av .markdown-body :is(h1, h2, h3, h4)::before { content: none; }
+/* A reply's sections: a name in the name face over a hairline; sub-sections as legends. */
+.av .markdown-body :is(h1, h2) { margin: 22px 0 8px; padding: 0 0 4px; border-bottom: 1px solid var(--av-edge); font: italic 400 19px/1.25 var(--font-name); letter-spacing: 0; text-wrap: balance; }
+.av .markdown-body :is(h3, h4) { margin: 16px 0 6px; padding: 0; border: 0; color: var(--av-legend); font: 500 11px/1.5 var(--font-legend); letter-spacing: .04em; text-transform: uppercase; }
+.av .markdown-body a { color: var(--av-you); text-decoration-color: color-mix(in srgb, var(--av-you) 45%, transparent); }
+/* A block of code is a well, like a step's output, and wraps: it is read here, not run. */
+.av .markdown-body pre { padding: 8px 12px; border: 1px solid var(--av-edge); border-radius: 0; background: var(--ins-well); white-space: pre-wrap; overflow-wrap: anywhere; }
+.av .markdown-body pre code { color: inherit; }
+.av-reply { margin-top: 6px; }
 .av .markdown-body :is(ul, ol) { padding-left: 16px; }
 .av .markdown-body ol { padding-left: 24px; }
 .av .markdown-body li { margin: 3px 0; }
-.av .markdown-body ul > li:not(:has(> input))::before { content: "–"; left: -16px; color: var(--av-muted); opacity: 1; }
-.av .markdown-body ol > li::marker { color: var(--av-muted); }
+.av .markdown-body ul > li:not(:has(> input))::before { content: "–"; left: -16px; color: var(--av-you); opacity: 1; }
+.av .markdown-body ol > li::marker { color: var(--av-you); opacity: 1; }
 .av .markdown-body strong { font-weight: 500; color: inherit; }
-.av .markdown-body :not(pre) > code { padding: 1px 4px; border-radius: 0; background: color-mix(in srgb, var(--av-ink) 9%, transparent); color: inherit; font-size: inherit; }
+.av .markdown-body :not(pre) > code { padding: 1px 4px; border-radius: 0; background: color-mix(in srgb, var(--av-code) 12%, transparent); color: var(--av-code); font-size: inherit; }
 
-/* Flags, suggestions, decisions and assumptions in a reply (⚠ F1:, R1:, Decision:, Assumed:): the label in a box; a flag also sits on a warn tint. */
+/* Flags, suggestions, decisions and assumptions in a reply (⚠ F1:, R1:, Decision:, Assumed:): the label in a box; a flag also sits on a warn tint, a suggestion on a tint of the looking colour. */
 .av-tag-no { display: inline-block; text-transform: uppercase; margin-right: 8px; padding: 0 5px; border: 1px solid var(--av-mark); color: var(--av-ink); font: 500 11px/16px var(--font-legend); letter-spacing: .04em; vertical-align: 1px; }
 .av-flag .av-tag-no { border-color: var(--ins-warn); color: var(--ins-warn); }
 .av .markdown-body .av-flag { padding: 5px 8px; background: color-mix(in srgb, var(--ins-warn) 9%, transparent); }
+.av-rec .av-tag-no { border-color: var(--av-look); color: var(--av-look); }
+.av .markdown-body .av-rec { padding: 5px 8px; background: color-mix(in srgb, var(--av-look) 9%, transparent); }
 
 /* Spine: steps hang on one line from the prompt down to the reply. */
 .av-steps { display: flex; flex-direction: column; gap: 10px; padding-left: 22px; margin-top: 10px; }
@@ -64,11 +83,18 @@
 .av-steps > *::before { content: ""; position: absolute; left: -17.5px; top: -10px; bottom: 0; border-left: 1px solid var(--av-mark); pointer-events: none; }
 .av-steps > :last-child::before { bottom: auto; height: 20px; }
 .av-row, .av-fold { position: relative; }
+.av-tool { color: var(--av-look); }
+.av-tool[data-act] { color: var(--av-act); }
 .av-row:hover { background: color-mix(in srgb, var(--av-ink) 6%, transparent); }
 .av-body { position: absolute; left: -20px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; background: var(--av-muted); box-shadow: 0 0 0 3px var(--av-bg); }
 .av-body[data-state] { left: -21px; width: 7px; height: 7px; margin-top: -3.5px; }
 .av-body[data-state="fault"] { border: 1px solid var(--ins-fault); background: radial-gradient(var(--ins-fault) 0 1.5px, var(--av-bg) 2px); }
 .av-body[data-state="live"] { background: var(--ins-lamp); outline: 1px dotted var(--ins-lamp); outline-offset: 3px; box-shadow: 0 0 0 5px var(--av-bg); }
+/* A running step: a body going round the dotted orbit. */
+.av-body[data-state="live"]::after { content: ""; position: absolute; inset: -5.5px; border-radius: 50%; background: radial-gradient(circle at 50% 2px, var(--ins-lamp) 1.5px, transparent 2px); animation: av-orbit 1.4s linear infinite; }
+@keyframes av-orbit { to { transform: rotate(1turn); } }
+.av-row[data-live] { background: color-mix(in srgb, var(--ins-lamp) 7%, transparent); }
+.av-row[data-live] .av-tool { color: var(--ins-lamp); }
 .av-body[data-state="reply"] { top: 10px; border: 1px solid var(--av-ink); background: var(--av-bg); }
 
 /* A folded run: a quiet strip with the run's signature. One mark per step,
@@ -78,8 +104,8 @@
 .av-fold:hover { border-color: var(--av-mark); }
 .av-fold > .av-body { left: -21px; }
 .av-sgn { display: inline-flex; gap: 2px; height: 11px; flex-shrink: 0; }
-.av-sgn i { height: 4px; border-radius: 2px; background: var(--av-muted); align-self: flex-end; }
-.av-sgn i[data-act] { background: var(--av-ink); align-self: flex-start; }
+.av-sgn i { height: 4px; border-radius: 2px; background: var(--av-look); align-self: flex-end; }
+.av-sgn i[data-act] { background: var(--av-act); align-self: flex-start; }
 .av-sgn i[data-fault] { background: var(--ins-fault); }
 
 /* Agents sent out together: a body per agent on its own ring, a leader to its row. */
@@ -93,6 +119,10 @@
 .av-orbit .sun { fill: var(--av-muted); }
 .av-orbit :is(.body, .sun)[data-state="live"] { fill: var(--ins-lamp); }
 .av-orbit .body[data-state="fault"] { fill: var(--av-bg); stroke: var(--ins-fault); }
+.av-orbit :is(.body, .sun)[data-state="live"] { animation: ins-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .av-body[data-state="live"]::after, .av-orbit [data-state="live"] { animation: none; }
+}
 @container (max-width: 520px) {
   .av-orbit { display: none; }
   .av-fan-rows { padding-left: 0; }
