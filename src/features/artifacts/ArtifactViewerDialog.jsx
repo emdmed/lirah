@@ -127,7 +127,7 @@ export const ArtifactViewerDialog = memo(function ArtifactViewerDialog({ open, o
       status={hasMultiple ? <Position index={index} count={names.length} /> : null}
       lamp={loading ? 'blink' : error ? 'fault' : 'on'}
       hints={hints}
-      className="flex flex-col gap-0 px-0"
+      className="tui-dialog-flush flex flex-col gap-0 px-0"
     >
       <DialogTitle>{name || 'Artifact'}</DialogTitle>
       <DialogDescription className="sr-only">HTML artifact {name} for {repo}</DialogDescription>

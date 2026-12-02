@@ -197,7 +197,7 @@ export function GitDiffDialog({
       status={status}
       lamp={loading ? 'blink' : error ? 'fault' : 'on'}
       hints={hints}
-      className="flex flex-col gap-0 px-0"
+      className="tui-dialog-flush flex flex-col gap-0 px-0"
       onOpenAutoFocus={(e) => {
         // Land on the diff so arrow keys and PgUp/PgDn scroll it.
         e.preventDefault();

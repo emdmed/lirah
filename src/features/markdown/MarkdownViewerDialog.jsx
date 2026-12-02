@@ -143,7 +143,7 @@ export const MarkdownViewerDialog = memo(function MarkdownViewerDialog({
       status={hasMultipleFiles ? <Position index={currentFileIndex} count={markdownFiles.length} /> : null}
       lamp={loading ? 'blink' : error ? 'fault' : 'on'}
       hints={hints}
-      className="flex flex-col gap-0 px-0"
+      className="tui-dialog-flush flex flex-col gap-0 px-0"
       onOpenAutoFocus={(e) => {
         // Land on the document so arrow keys and PgUp/PgDn scroll it.
         e.preventDefault();

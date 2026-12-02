@@ -202,7 +202,7 @@ export function TokenDashboard({ open, onOpenChange, tokenUsage, projectStats, r
         keys={['^', '⇧', 'D']}
         lamp={refreshing ? 'blink' : 'on'}
         status={refreshing ? <><Scanner label="Refreshing" />refreshing</> : null}
-        className="max-w-[1400px] max-h-[900px] p-0 flex flex-col gap-0 overflow-hidden font-mono"
+        className="tui-dialog-flush max-w-[1400px] max-h-[900px] p-0 flex flex-col gap-0 overflow-hidden font-mono"
         instant
       >
         <DialogTitle>Tokens</DialogTitle>

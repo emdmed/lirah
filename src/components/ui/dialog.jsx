@@ -10,8 +10,8 @@ import { Lamp } from "@/components/instrument/Lamp"
 import { EmptyPlate } from "@/components/EmptyState"
 import { DialogScopeContext } from "@/features/dialogs/dialogStore"
 
-// What DialogContent tells DialogTitle to draw beside the title in the frame
-// legend: the shortcut that opened the dialog and its lamp.
+// What DialogContent tells DialogTitle to draw in the head row: the shortcut
+// that opened the dialog, its lamp and its status.
 const ShellContext = React.createContext(null)
 
 // A dialog opened from a tab follows that tab: while another tab is active it
@@ -67,24 +67,26 @@ const SIZES = {
   full: "max-w-[calc(100vw-8px)] h-[calc(100vh-12px)]",
 }
 
-// A dialog is a pane floating over the app, drawn like the focused pane:
+// A dialog is a pane floating over the app. Everything sits inside its frame:
 //
-//  ⌐                                        ¬
-//   ┌─ ^T New tab ● ──────────────── status ┐
+//   ┌───────────────────────────────────────┐
+//   │ New tab ^T                     status │
 //   │ body                                  │
-//   └─ FIG.03 ───── ↑ ↓ move ✦ ↵ open ✦ esc ┘
-//  L                                        ⌐
+//   │ ───────────────────────────────────── │
+//   │ FIG. 03        ↑ ↓ move ✦ ↵ open ✦ esc │
+//   └───────────────────────────────────────┘
 //
-// The title is set in the name face (italic), the status as a mono note, and
-// faint crop ticks sit just outside the frame's four corners (CSS ::before).
-// keys    shortcut that opens it, as a lit keycap in the legend (['^','T'])
-// lamp    'on' (default) | 'blink' while work runs | 'ok' | 'warn' | 'fault' | null
-// status  short text or a Scanner in the top-right corner of the frame
-// hints   [{ keys: ['↵'], label: 'open' }, …] set into the bottom frame line;
+// The title is set in the name face (italic) and the status as a mono note in
+// the head row (DialogTitle draws it); the FIG caption and key hints are the
+// foot row.
+// keys    shortcut that opens it, as a lit keycap after the title (['^','T'])
+// lamp    only when it says something: 'blink' while work runs | 'ok' | 'warn' | 'fault'
+// status  short text or a Scanner at the right end of the head row
+// hints   [{ keys: ['↵'], label: 'open' }, …] in the foot row;
 //         a clickable esc cap is always appended (escLabel, default "close")
 // size    sm 440 | md 540 | lg 720 | xl 960 | full (window minus the gutter)
-// tone    'fault' for destructive confirms: fault hairline and fault star
-// fig     optional caption, printed FIG.<fig> at the left of the bottom rule
+// tone    'fault' for destructive confirms: fault hairline and fault lamp
+// fig     optional caption, printed FIG. <fig> at the left of the foot row
 function DialogContent({
   className,
   children,
@@ -101,8 +103,8 @@ function DialogContent({
   ...props
 }) {
   const shell = React.useMemo(
-    () => ({ keys, lamp: lamp === undefined ? (tone === "fault" ? "fault" : "on") : lamp }),
-    [keys, lamp, tone]
+    () => ({ keys, status, lamp: lamp === undefined ? (tone === "fault" ? "fault" : null) : lamp }),
+    [keys, lamp, tone, status]
   )
   const hintList = Array.isArray(hints) ? hints : []
   return (
@@ -113,6 +115,7 @@ function DialogContent({
           data-slot="dialog-content"
           data-instant={instant || undefined}
           data-tone={tone || undefined}
+          data-size={size || undefined}
           className={cn(
             // minmax(0,1fr): an unbreakable path in the body would otherwise widen the
             // track past the frame and push the footer buttons out of it.
@@ -124,23 +127,22 @@ function DialogContent({
           <ShellContext.Provider value={shell}>
             {children}
           </ShellContext.Provider>
-          {status != null && (
-            <span className="tui-frame-status">{status}</span>
-          )}
-          {fig != null && (
-            <span className="tui-dialog-fig">FIG. {fig}</span>
-          )}
-          <span className="tui-pane-info tui-frame-hints">
-            <FrameHints hints={hintList}>
-              <span className="tui-frame-hint">
-                <DialogPrimitive.Close className="ins-cap ins-round" data-size="sm">
-                  esc
-                  <span className="sr-only">Close</span>
-                </DialogPrimitive.Close>
-                <span aria-hidden="true">{escLabel}</span>
-              </span>
-            </FrameHints>
-          </span>
+          <div className="tui-dialog-foot">
+            {fig != null && (
+              <span className="tui-dialog-fig">FIG. {fig}</span>
+            )}
+            <span className="tui-frame-hints">
+              <FrameHints hints={hintList}>
+                <span className="tui-frame-hint">
+                  <DialogPrimitive.Close className="ins-cap ins-round" data-size="sm">
+                    esc
+                    <span className="sr-only">Close</span>
+                  </DialogPrimitive.Close>
+                  <span aria-hidden="true">{escLabel}</span>
+                </span>
+              </FrameHints>
+            </span>
+          </div>
         </DialogPrimitive.Content>
       </div>
     </DialogPortal>
@@ -186,17 +188,22 @@ function DialogTitle({
 }) {
   const shell = React.useContext(ShellContext)
   return (
-    <DialogPrimitive.Title
-      data-slot="dialog-title"
-      className={cn("ins-name text-foreground", className)}
-      {...props}>
-      {shell?.keys?.length > 0 && (
-        <Keycap size="sm" lit>{joinKeys(shell.keys)}</Keycap>
+    <div className="tui-dialog-head">
+      <DialogPrimitive.Title
+        data-slot="dialog-title"
+        className={cn("ins-name text-foreground", className)}
+        {...props}>
+        {/* A text box of its own: ellipsis does nothing on the flex title itself. */}
+        <span className="tui-dialog-title-text">{children}</span>
+        {shell && legendLamp(shell.lamp)}
+        {shell?.keys?.length > 0 && (
+          <Keycap size="sm" lit>{joinKeys(shell.keys)}</Keycap>
+        )}
+      </DialogPrimitive.Title>
+      {shell?.status != null && (
+        <span className="tui-frame-status">{shell.status}</span>
       )}
-      {/* A text box of its own: ellipsis does nothing on the flex title itself. */}
-      <span className="tui-dialog-title-text">{children}</span>
-      {shell && legendLamp(shell.lamp)}
-    </DialogPrimitive.Title>
+    </div>
   );
 }
 

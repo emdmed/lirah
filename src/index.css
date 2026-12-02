@@ -1246,15 +1246,25 @@ body {
   /* A dialog floats over the app, so its legends mask with its own face. */
   --pane-bg: var(--ins-raised);
   --dialog-edge: var(--ins-edge-strong);
+  /* Side inset for the head and foot rows of a dialog that pads its own body (.tui-dialog-flush). */
+  --dlg-px: 0px;
   background: var(--ins-raised);
-  padding-top: 22px !important;
-  padding-bottom: 20px !important;
+  padding-top: 15px !important;
+  padding-bottom: 11px !important;
 }
+.tui-dialog-flush { --dlg-px: 20px; }
 
-/* A dialog holds focus, so its frame is the focused pane's edge. */
+/* A dialog holds focus, so its frame is the focused pane's edge. Nothing sits
+   on the line, so the frame is the box itself. */
 .tui-dialog::after,
 .tui-dialog:focus-within::after {
+  inset: 0;
   border-color: var(--dialog-edge);
+}
+
+/* No legend on the frame and nothing outside it. */
+.tui-dialog::before {
+  content: none;
 }
 
 .tui-dialog[data-tone="fault"] {
@@ -1296,56 +1306,42 @@ body {
   .tui-pane > .ins-pane-legend::after { animation-name: ins-arrive-fade !important; }
 }
 
-/* The title is a real element (DialogTitle), so ::before draws the crop
-   ticks instead: an 8px corner per corner, 5px off the frame on the
-   diagonal, its arms pointing away from the dialog (the frame is ::after,
-   inset 6px top and bottom). */
-.tui-dialog::before {
-  --crop-len: 8px;
-  --crop-o: 13px;               /* tick box offset: 5px gap + 8px arm */
-  --crop-p: calc(var(--crop-len) - 1px);
-  --crop-ink: linear-gradient(var(--ins-faint), var(--ins-faint));
-  content: "";
-  inset: calc(6px - var(--crop-o)) calc(0px - var(--crop-o));
-  padding: 0;
-  background:
-    var(--crop-ink) left 0 top var(--crop-p) / var(--crop-len) 1px,
-    var(--crop-ink) left var(--crop-p) top 0 / 1px var(--crop-len),
-    var(--crop-ink) right 0 top var(--crop-p) / var(--crop-len) 1px,
-    var(--crop-ink) right var(--crop-p) top 0 / 1px var(--crop-len),
-    var(--crop-ink) left 0 bottom var(--crop-p) / var(--crop-len) 1px,
-    var(--crop-ink) left var(--crop-p) bottom 0 / 1px var(--crop-len),
-    var(--crop-ink) right 0 bottom var(--crop-p) / var(--crop-len) 1px,
-    var(--crop-ink) right var(--crop-p) bottom 0 / 1px var(--crop-len);
-  background-repeat: no-repeat;
+/* Head row, inside the frame: the title with its lamp and shortcut, then the
+   status at the right end; a status that doesn't fit wraps under the title. */
+.tui-dialog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+  min-width: 0;
+  padding-inline: var(--dlg-px);
+}
+.tui-dialog.gap-0 > .tui-dialog-head {
+  margin-bottom: 10px;
 }
 
-/* Only simple titles move into the frame; a structured header (icon box,
-   subtitle) stays in flow below the line. */
-.tui-dialog [data-slot="dialog-title"]:not(.sr-only):not(:has(div, p)) {
-  position: absolute;
-  top: 0;
-  left: 10px;
+.tui-dialog [data-slot="dialog-title"] {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
-  padding: 0 5px;
-  max-width: calc(100% - 140px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  line-height: 12px;
+  line-height: 1.2;
   color: var(--color-foreground);
-  background: var(--pane-bg);
-  z-index: 6;
 }
 
-.tui-dialog [data-slot="dialog-title"]:not(.sr-only):not(:has(div, p)) > .tui-dialog-title-text {
+.tui-dialog [data-slot="dialog-title"] > .tui-dialog-title-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A small dialog's title is its question: it may wrap instead of clipping. */
+.tui-dialog[data-size="sm"] [data-slot="dialog-title"] > .tui-dialog-title-text {
+  white-space: normal;
+  text-wrap: balance;
 }
 
 /* The keycap and lamp in a title keep their own type. */
@@ -1354,45 +1350,55 @@ body {
   font-weight: 400;
 }
 
-/* Bottom-left of the frame: the plate's FIG caption. */
-.tui-dialog-fig {
-  position: absolute;
-  left: 10px;
+/* Foot row, inside the frame: the FIG caption, then the key hints. Sticky so
+   a dialog that scrolls as a whole keeps it in view. */
+.tui-dialog-foot {
+  position: sticky;
   bottom: 0;
-  padding: 0 5px;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 9px var(--dlg-px) 0;
+  border-top: 1px solid var(--ins-edge);
   font-size: var(--font-xs);
-  line-height: 12px;
-  letter-spacing: .06em;
+  line-height: 15px;
   color: var(--color-muted-foreground);
   background: var(--pane-bg);
-  z-index: 6;
+}
+.tui-dialog-foot > .tui-frame-hints {
+  margin-left: auto;
+  max-width: 100%;
 }
 
-.tui-dialog [data-slot="dialog-title"]:not(:has(div, p)) svg {
+.tui-dialog-fig {
+  flex: none;
+  letter-spacing: .06em;
+  white-space: nowrap;
+}
+
+.tui-dialog [data-slot="dialog-title"] svg {
   width: 12px;
   height: 12px;
 }
 
-/* Top-right corner: counts, the section, or what is running. */
+/* The right end of the head row: counts, the section, or what is running. */
 .tui-frame-status,
 .tui-dialog-status {
-  position: absolute;
-  top: 0;
-  right: 10px;
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
-  max-width: 40%;
-  padding: 0 5px;
+  max-width: 100%;
   overflow: hidden;
   font-family: var(--font-mono);
   font-size: var(--font-xs);
-  line-height: 12px;
+  line-height: 15px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--color-muted-foreground);
-  background: var(--pane-bg);
-  z-index: 6;
 }
 
 /* Bottom line: key hints separated by faint stars. */
@@ -1403,6 +1409,7 @@ body {
   gap: 9px;
   max-width: calc(100% - 20px);
   overflow: hidden;
+  white-space: nowrap;
 }
 
 .tui-frame-hint,
@@ -1457,12 +1464,14 @@ body {
 }
 
 /* Dialog type scale, three steps apart so they read as tiers: 17px italic
-   title in the frame > 13px content and inputs in ink, description in muted
-   > 11px caps legends and notes. Unlayered, so it wins over the text-xs a
-   dialog passes to its description or wells. */
-.tui-dialog [data-slot="dialog-title"]:not(.sr-only):not(:has(div, p)) {
+   title (21px in a small dialog) > 13px content and inputs in ink,
+   description in muted > 11px caps legends and notes. Unlayered, so it wins
+   over the text-xs a dialog passes to its description or wells. */
+.tui-dialog [data-slot="dialog-title"] {
   font-size: 17px;
-  gap: 8px;
+}
+.tui-dialog[data-size="sm"] [data-slot="dialog-title"] {
+  font-size: 21px;
 }
 .tui-dialog [data-slot="dialog-description"] {
   font-size: 13px;
