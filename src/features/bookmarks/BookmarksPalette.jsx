@@ -90,7 +90,8 @@ export function BookmarksPalette({ open, onOpenChange, onNavigate }) {
         <DialogDescription className="sr-only">Jump to a starred project.</DialogDescription>
 
         {/* The list, then what Lirah knows about the row under the cursor. */}
-        <div className="grid grid-cols-1 gap-x-5 sm:grid-cols-[minmax(0,1fr)_232px]">
+        <div className="@container">
+        <div className="grid grid-cols-1 gap-x-5 @[560px]:grid-cols-[minmax(0,1fr)_232px]">
         <div className="flex min-w-0 flex-col gap-4">
         <Input
           ref={searchInputRef}
@@ -129,11 +130,12 @@ export function BookmarksPalette({ open, onOpenChange, onNavigate }) {
 
         </div>
         <ProjectDetails
-          className="max-sm:hidden border-l border-[var(--ins-edge)] pl-5"
+          className="hidden border-l border-[var(--ins-edge)] pl-5 @[560px]:flex"
           name={current?.name}
           path={current?.path}
           tab={current && openTabs.get(current.path)}
         />
+        </div>
         </div>
       </DialogContent>
     </Dialog>

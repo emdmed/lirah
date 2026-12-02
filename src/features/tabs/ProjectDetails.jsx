@@ -65,7 +65,7 @@ export function ProjectDetails({ name, path, tab, className = '' }) {
 
   if (!path) return <aside className={className} aria-hidden="true" />;
   return (
-    <aside className={`flex min-w-0 flex-col gap-2 ${className}`} aria-label={`About ${name}`}>
+    <aside className={`min-w-0 flex-col gap-2 ${className}`} aria-label={`About ${name}`}>
       <span className="ins-name break-words text-[17px] leading-tight text-foreground">{name}</span>
       <span className="-mt-1 break-all text-[11px] text-muted-foreground">{tildePath(path)}</span>
       {rows.length > 0 && <DialogFacts facts={rows.map(([label, value]) => ({ label, value }))} />}

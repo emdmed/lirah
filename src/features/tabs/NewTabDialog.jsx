@@ -150,7 +150,8 @@ export function NewTabDialog({ open, onOpenChange, currentPath, onOpenProject })
         </DialogHeader>
 
         {/* The list, then what Lirah knows about the row under the cursor. */}
-        <div className="grid grid-cols-1 gap-x-5 sm:grid-cols-[minmax(0,1fr)_232px]">
+        <div className="@container">
+        <div className="grid grid-cols-1 gap-x-5 @[560px]:grid-cols-[minmax(0,1fr)_232px]">
         <div className="flex min-w-0 flex-col gap-4">
         <Input
           ref={inputRef}
@@ -179,8 +180,9 @@ export function NewTabDialog({ open, onOpenChange, currentPath, onOpenProject })
             )}
           </div>
         </div>
+        </div>
         <ProjectDetails
-          className="max-sm:hidden border-l border-[var(--ins-edge)] pl-5"
+          className="hidden border-l border-[var(--ins-edge)] pl-5 @[560px]:flex"
           name={detail?.name}
           path={detail?.path}
           tab={detail && openTabs.get(detail.path)}
