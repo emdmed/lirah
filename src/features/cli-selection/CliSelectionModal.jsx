@@ -36,7 +36,7 @@ export function CliSelectionModal({ open, onOpenChange, selectedCli, onCliChange
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         size="sm"
-        status={`${CLI_OPTIONS.length} tools`}
+        status={`${cursor + 1} of ${CLI_OPTIONS.length}`}
         hints={[{ keys: ['↑', '↓'], label: 'move' }, { keys: ['↵'], label: 'use' }]}
         onKeyDown={handleKeyDown}
       >

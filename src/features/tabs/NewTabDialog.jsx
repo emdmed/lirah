@@ -100,7 +100,13 @@ export function NewTabDialog({ open, onOpenChange, currentPath, onOpenProject })
   };
 
   const glyph = { current: '↵', bookmark: '★', browse: '…' };
-  const places = items.filter(i => i.kind !== 'browse').length;
+  const counted = items.filter(i => i.kind !== 'browse');
+  const places = counted.length;
+  // The row under the cursor, its total and its group; "choose a folder" is not a place.
+  const position = counted.indexOf(items[selectedIndex]) + 1;
+  const status = position
+    ? `${position} of ${places} · ${items[selectedIndex].kind === 'bookmark' ? 'starred' : 'here'}`
+    : `${places} ${places === 1 ? 'place' : 'places'}`;
   const renderRow = (item) => {
     const index = items.indexOf(item);
     const selected = index === selectedIndex;
@@ -128,7 +134,7 @@ export function NewTabDialog({ open, onOpenChange, currentPath, onOpenProject })
       <DialogContent
         size="md"
         keys={['^', 'T']}
-        status={`${places} ${places === 1 ? 'place' : 'places'}`}
+        status={status}
         hints={[{ keys: ['↑', '↓'], label: 'move' }, { keys: ['↵'], label: 'open' }]}
         onKeyDown={handleKeyDown}
         onOpenAutoFocus={(e) => {
