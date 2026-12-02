@@ -39,7 +39,8 @@ function resize(el, maxLines, { lineHeight, chrome }, { grewOnly = false } = {})
     el.style.height = `${lineHeight + chrome}px`;
     const base = slot.offsetHeight;
     el.style.height = height;
-    slot.style.setProperty('--grow-overlay', `${Math.max(0, slot.offsetHeight - base)}px`);
+    // On the parent, so the pane above (the agent view) can make room for it.
+    slot.parentElement.style.setProperty('--grow-overlay', `${Math.max(0, slot.offsetHeight - base)}px`);
   } else {
     el.style.height = height;
   }
@@ -50,7 +51,7 @@ function resize(el, maxLines, { lineHeight, chrome }, { grewOnly = false } = {})
  * Runs whenever `value` changes, and when the textarea's width changes (the
  * text re-wraps); `enabled` false leaves sizing to CSS.
  * Inside a `[data-grow-overlay]` slot, the height the slot gains from the
- * textarea growing is published as `--grow-overlay` on that slot.
+ * textarea growing is published as `--grow-overlay` on that slot's parent.
  */
 export function useAutoGrow(textareaRef, value, { maxLines = 8, enabled = true } = {}) {
   // Line height and padding, read once and again only when the width changes.
@@ -62,7 +63,7 @@ export function useAutoGrow(textareaRef, value, { maxLines = 8, enabled = true }
     if (!el) return;
     if (!enabled) {
       el.style.height = '';
-      el.closest(OVERLAY_SLOT)?.style.removeProperty('--grow-overlay');
+      el.closest(OVERLAY_SLOT)?.parentElement.style.removeProperty('--grow-overlay');
       prevValueRef.current = null;
       return;
     }

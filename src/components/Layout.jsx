@@ -73,7 +73,8 @@ export function Layout({ rightGutter = false, sidebar, children, statusBar, text
             {textarea && (
               // The prompt grows upward over the terminal's last rows instead of
               // shrinking it: a row-count change sends SIGWINCH and the CLI
-              // repaints its whole UI. useAutoGrow sets --grow-overlay. The extra
+              // repaints its whole UI. useAutoGrow sets --grow-overlay on this column
+              // (the agent view, which is not a TUI, ends above it). The extra
               // -6px lays the slot over the terminal's empty bottom inset, so the
               // two frames sit 6px apart instead of 12.
               <div

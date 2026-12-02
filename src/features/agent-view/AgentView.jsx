@@ -427,8 +427,9 @@ export function AgentView({ items, working, color, palette, project, sessionFile
     jump(e.key === ']' ? cur + 1 : here && scroller.current.scrollTop > here.offsetTop + 4 ? cur : cur - 1);
   };
 
+  // --grow-overlay: a prompt box grown past one line lies over the terminal's last rows (Layout); the view ends above it.
   return (
-    <div data-agent-view className="av absolute inset-0 z-10 flex flex-col pb-[10px] text-[12px]" style={{ '--av-ink': color ?? 'var(--color-foreground)', '--av-act': palette?.magenta, '--av-look': palette?.blue, '--av-code': palette?.cyan }}>
+    <div data-agent-view className="av absolute inset-0 z-10 flex flex-col pb-[calc(10px+var(--grow-overlay,0px))] text-[12px]" style={{ '--av-ink': color ?? 'var(--color-foreground)', '--av-act': palette?.magenta, '--av-look': palette?.blue, '--av-code': palette?.cyan }}>
       <div ref={scroller} data-pane-focus tabIndex={0} className="relative min-h-0 flex-1 overflow-y-auto px-[14px] pb-5 pt-[10px] outline-none" onScroll={onScroll} onKeyDown={onKeyDown}>
         {all.length <= MAX_TURNS && <Papers project={project} sessionFile={sessionFile} startedAt={all[0]?.start} tokenUsageStore={tokenUsageStore} />}
         {turns.length === 0 && <p className={`m-0 ${MUTED}`}>No turns yet. Type to prompt.</p>}
