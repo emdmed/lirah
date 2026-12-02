@@ -1,21 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '../../components/ui/sheet';
 import { Input } from '../../components/ui/input';
-import { DialogEmpty } from '../../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogEmpty, DialogTitle } from '../../components/ui/dialog';
 import { PickerRow, OpenTabTag, tildePath, useOpenTabsByPath } from '../../components/ui/picker';
-import { Keycap } from '../../components/instrument/Keycap';
-import { Lamp } from '../../components/instrument/Lamp';
+import { ProjectDetails } from '../tabs/ProjectDetails';
 import { useBookmarks } from './BookmarksContext';
-
-// A key hint on the palette's bottom line: `↑ ↓ move`.
-function Hint({ keys, label }) {
-  return (
-    <span className="inline-flex items-center gap-[3px] whitespace-nowrap">
-      {keys.map((k, i) => <Keycap key={i} size="sm">{k}</Keycap>)}
-      <span className="ml-[3px]">{label}</span>
-    </span>
-  );
-}
 
 export function BookmarksPalette({ open, onOpenChange, onNavigate }) {
   const { bookmarks } = useBookmarks();
@@ -35,15 +23,11 @@ export function BookmarksPalette({ open, onOpenChange, onNavigate }) {
     );
   });
 
-  // Reset search and selection when palette opens/closes
+  // Reset search and selection when the palette opens
   useEffect(() => {
     if (open) {
       setSearchQuery('');
       setSelectedIndex(0);
-      // Auto-focus search input
-      setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 50);
     }
   }, [open]);
 
@@ -64,31 +48,20 @@ export function BookmarksPalette({ open, onOpenChange, onNavigate }) {
     }
   }, [selectedIndex]);
 
-  // Handle keyboard navigation
-  useEffect(() => {
-    if (!open) return;
-
-    const handleKeyDown = (e) => {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIndex(prev => Math.min(prev + 1, filteredBookmarks.length - 1));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIndex(prev => Math.max(prev - 1, 0));
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        if (filteredBookmarks[selectedIndex]) {
-          handleSelectBookmark(filteredBookmarks[selectedIndex]);
-        }
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        onOpenChange(false);
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(prev => Math.min(prev + 1, filteredBookmarks.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(prev => Math.max(prev - 1, 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (filteredBookmarks[selectedIndex]) {
+        handleSelectBookmark(filteredBookmarks[selectedIndex]);
       }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, selectedIndex, filteredBookmarks, onOpenChange]);
+    }
+  };
 
   const handleSelectBookmark = (bookmark) => {
     if (onNavigate) {
@@ -97,21 +70,28 @@ export function BookmarksPalette({ open, onOpenChange, onNavigate }) {
     onOpenChange(false);
   };
 
-  // A pane rising from the window's bottom edge, like the `:` line: the
-  // title sits in its top line, the key hints on its last line.
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="bottom"
-        className="h-[50vh] gap-3 border-t-[var(--ins-edge-focus)] bg-[var(--ins-raised)] px-5 pt-5 pb-3 font-mono shadow-none [&>[data-slot=sheet-close]]:hidden"
-      >
-        <SheetTitle className="ins-name absolute -top-[7px] left-[10px] flex items-center gap-[7px] bg-[var(--ins-raised)] px-[5px] text-[13px] leading-[14px] text-foreground">
-          <Keycap size="sm" lit>^P</Keycap>
-          Starred projects
-          <Lamp state="on" />
-        </SheetTitle>
-        <SheetDescription className="sr-only">Jump to a starred project.</SheetDescription>
+  const current = filteredBookmarks[selectedIndex];
+  const count = filteredBookmarks.length;
 
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        size="lg"
+        keys={['^', 'P']}
+        status={current ? `${selectedIndex + 1} of ${count} · starred` : `${count} starred`}
+        hints={[{ keys: ['↑', '↓'], label: 'move' }, { keys: ['↵'], label: 'open' }]}
+        onKeyDown={handleKeyDown}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          searchInputRef.current?.focus();
+        }}
+      >
+        <DialogTitle>Starred projects</DialogTitle>
+        <DialogDescription className="sr-only">Jump to a starred project.</DialogDescription>
+
+        {/* The list, then what Lirah knows about the row under the cursor. */}
+        <div className="grid grid-cols-1 gap-x-5 sm:grid-cols-[minmax(0,1fr)_232px]">
+        <div className="flex min-w-0 flex-col gap-4">
         <Input
           ref={searchInputRef}
           type="text"
@@ -121,7 +101,7 @@ export function BookmarksPalette({ open, onOpenChange, onNavigate }) {
           onChange={(e) => setSearchQuery(e.target.value)}
         />
 
-        <div className="-mx-2 flex-1 overflow-y-auto" role="listbox" aria-label="Starred projects">
+        <div className="-mx-2 max-h-[320px] overflow-y-auto" role="listbox" aria-label="Starred projects">
           {filteredBookmarks.length === 0 ? (
             <div className="px-2">
               {bookmarks.length === 0 ? (
@@ -147,20 +127,15 @@ export function BookmarksPalette({ open, onOpenChange, onNavigate }) {
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-[9px] border-t border-[var(--ins-edge)] pt-2 text-[11px] text-muted-foreground">
-          <Hint keys={['↑', '↓']} label="move" />
-          <span className="ins-sep-star" aria-hidden="true" />
-          <Hint keys={['↵']} label="open" />
-          <span className="ins-sep-star" aria-hidden="true" />
-          <span className="inline-flex items-center gap-[3px] whitespace-nowrap">
-            <SheetClose className="ins-cap ins-round" data-size="sm">
-              esc
-              <span className="sr-only">Close</span>
-            </SheetClose>
-            <span className="ml-[3px]" aria-hidden="true">close</span>
-          </span>
         </div>
-      </SheetContent>
-    </Sheet>
+        <ProjectDetails
+          className="max-sm:hidden border-l border-[var(--ins-edge)] pl-5"
+          name={current?.name}
+          path={current?.path}
+          tab={current && openTabs.get(current.path)}
+        />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
