@@ -7,7 +7,7 @@ import { useTokenBudget } from './TokenBudgetContext';
 import { Fig14Budget } from './Fig14Budget';
 
 export function TokenBudgetDialog({ open, onOpenChange, projectPath }) {
-  const { getBudget, setBudget, removeBudget, currentUsage, resetAlerts, projectStats } = useTokenBudget();
+  const { getBudget, setBudget, removeBudget, currentUsage, resetAlerts, projectStats, projectUsage } = useTokenBudget();
 
   const [dailyLimit, setDailyLimit] = useState('');
   const [weeklyLimit, setWeeklyLimit] = useState('');
@@ -62,7 +62,7 @@ export function TokenBudgetDialog({ open, onOpenChange, projectPath }) {
 
   const cost = currentUsage.cost < 0.01 ? '<$0.01' : `$${currentUsage.cost.toFixed(2)}`;
 
-  const limitField = (id, label, value, setValue, placeholder, kind) => (
+  const limitField = (id, label, value, setValue, placeholder, kind, used = kind === 'daily' ? projectUsage.day : projectUsage.week) => (
     <DialogField label={label} htmlFor={id}>
       <Input
         id={id}
@@ -78,9 +78,9 @@ export function TokenBudgetDialog({ open, onOpenChange, projectPath }) {
         <Fig14Budget
           kind={kind}
           limit={parseInt(value)}
-          used={currentUsage.total}
+          used={used}
           rows={projectStats?.daily_activity}
-          fallback={<Meter value={currentUsage.total} max={parseInt(value)} size="lg" label={`${label} used`} />}
+          fallback={<Meter value={used} max={parseInt(value)} size="lg" label={`${label} used`} />}
         />
       )}
     </DialogField>

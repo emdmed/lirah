@@ -9,8 +9,7 @@ import { StatusBar } from "../../components/StatusBar";
 import { TabBarStatusSlot } from "./TabBar";
 import { TabShownContext } from "./tabShown";
 import { ZEN_LINE_MARK_SLOT_ID, ZEN_LINE_TOKENS_SLOT_ID } from "../zen/ZenLine";
-import { formatTokenCount } from "../token-budget/tokenCalculations";
-import { format } from "date-fns";
+import { formatTokenCount, periodUsage } from "../token-budget/tokenCalculations";
 import { ZenStrip } from "../zen/ZenStrip";
 import { LirahMark } from "../../components/LirahMark";
 import { LeftSidebar, LeftSidebarRail } from "../../components/LeftSidebar";
@@ -90,13 +89,6 @@ import { Lamp } from "../../components/instrument/Lamp.jsx";
 // cwd monitor then persists home over the tab's restored path — so anything
 // that treats currentPath as a filesystem path must go through this guard.
 // Loaded on first open, mounted only while open.
-
-// Billable in+out across today's sessions, as the budget figure counts them.
-function todayTokens(stats) {
-  const today = format(new Date(), 'yyyy-MM-dd');
-  return (stats?.daily_activity || []).filter((r) => r.date === today)
-    .reduce((n, r) => n + (r.billable_input_tokens || 0) + (r.billable_output_tokens || 0), 0);
-}
 
 function isRealPath(p) {
   return !!p && isAbsolute(p);
@@ -1242,7 +1234,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
             <LirahMark size={16} lit={!!terminalSessionId} />
           </TabBarStatusSlot>
           <TabBarStatusSlot slotId={ZEN_LINE_TOKENS_SLOT_ID}>
-            <span title="Billable tokens today in this project">today {formatTokenCount(todayTokens(projectStats))}</span>
+            <span title="Billable tokens today in this project">today {formatTokenCount(periodUsage(projectStats?.daily_activity).day)}</span>
           </TabBarStatusSlot>
           <TabBarStatusSlot>
           <StatusBar

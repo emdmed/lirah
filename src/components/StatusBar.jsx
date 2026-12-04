@@ -41,26 +41,27 @@ function ChangelogStatus({ status }) {
 }
 
 // Token gauge, centred in the top row: context-window fill (or, before context
-// data arrives, the daily budget) with used / max and %. Past
-// HEAVY_CONTEXT_TOKENS the fill and readout go amber. Hover shows what fills
-// the context; click opens the actions (compact, clear, Details, metrics).
+// data arrives, the fuller of the project's day and week budgets) with used
+// / max and %. Past HEAVY_CONTEXT_TOKENS the fill and readout go amber. Hover
+// shows what fills the context; click opens the actions (compact, clear,
+// Details, metrics).
 // Every slot has a fixed width and an idle placeholder so the gauge never
 // shifts between tabs. A narrow window shortens the scale, then drops the
 // ceiling; the used figure stays.
 // Reads usage from the tab's store itself, so a usage poll re-renders only
 // the gauge, not the status bar.
 function ContextMeter({ currentPath, onOpenDashboard, onOpenContextDetails, onClearContext, onCompactContext }) {
-  const { getBudget, currentUsage, formatTokenCount, tokenUsageStore } = useTokenBudget();
+  const { checkBudgetStatus, formatTokenCount, tokenUsageStore } = useTokenBudget();
   const tokenUsage = useTokenUsageValue(tokenUsageStore);
   const ctx = getContextFill(tokenUsage);
-  const dailyLimit = getBudget(currentPath)?.dailyLimit;
+  const budget = checkBudgetStatus(currentPath);
   const fmt = (n) => (formatTokenCount ? formatTokenCount(n) : String(n));
 
   let legend = 'Ctx', value = 0, max = 0;
   if (ctx) {
     value = ctx.used; max = ctx.max;
-  } else if (dailyLimit) {
-    legend = 'Budget'; value = currentUsage.total; max = dailyLimit;
+  } else if (budget.limit) {
+    legend = 'Budget'; value = budget.used; max = budget.limit;
   }
   const pct = max ? Math.round((value / max) * 100) : null;
   const heavy = !!ctx && ctx.used > HEAVY_CONTEXT_TOKENS;
@@ -90,7 +91,7 @@ function ContextMeter({ currentPath, onOpenDashboard, onOpenContextDetails, onCl
                 printed={false}
                 readout={false}
                 caution={heavy}
-                label={legend === 'Ctx' ? 'Context window' : 'Daily budget'}
+                label={legend === 'Ctx' ? 'Context window' : budget.kind === 'weekly' ? 'Weekly budget' : 'Daily budget'}
                 className={max ? undefined : 'opacity-40'}
               />
             </span>
@@ -121,8 +122,8 @@ function ContextMeter({ currentPath, onOpenDashboard, onOpenContextDetails, onCl
                   <span className="text-faint"> / {fmt(ctx.max)} · </span>
                   <span className={tone}>{pct}%</span>
                 </span>
-              ) : dailyLimit ? (
-                <span className="tabular-nums">budget {fmt(currentUsage.total)} / {fmt(dailyLimit)}</span>
+              ) : budget.limit ? (
+                <span className="tabular-nums">{budget.kind} budget {fmt(budget.used)} / {fmt(budget.limit)}</span>
               ) : null}
             </div>
           )}

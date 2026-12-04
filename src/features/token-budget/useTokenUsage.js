@@ -3,6 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { usePageVisible } from '../../hooks/usePageVisible';
 import { useTokenUsageStore } from './tokenUsageStore';
 
+const STATS_REFRESH_MS = 60_000;
+
 // terminalSessionId lets the backend read the session of the `claude` process
 // running in this tab's PTY; without it usage falls back to the project's
 // most recently written session.
@@ -16,6 +18,19 @@ export function useTokenUsage(projectPath, terminalSessionId, enabled = true) {
   const [projectStats, setProjectStats] = useState(null);
   const lastUsageRef = useRef(null);
   const checkIntervalRef = useRef(null);
+  const lastStatsAtRef = useRef(0);
+
+  const fetchProjectStats = useCallback(async () => {
+    if (!projectPath || !enabled) return;
+
+    try {
+      lastStatsAtRef.current = Date.now();
+      const stats = await invoke('get_project_stats', { projectPath });
+      setProjectStats(stats);
+    } catch (error) {
+      console.error('Failed to fetch project stats:', error);
+    }
+  }, [projectPath, enabled]);
 
   const checkUsage = useCallback(async () => {
     if (!projectPath || !enabled) return;
@@ -27,10 +42,13 @@ export function useTokenUsage(projectPath, terminalSessionId, enabled = true) {
       if (usageKey !== lastUsageRef.current) {
         lastUsageRef.current = usageKey;
         setTokenUsage(usage);
+        // Budget limits read the project's day and week from these stats.
+        // shortcut: refetches whole-project stats at most once a minute; tighten when stats are cheap.
+        if (Date.now() - lastStatsAtRef.current > STATS_REFRESH_MS) fetchProjectStats();
       }
     } catch (error) {
     }
-  }, [projectPath, terminalSessionId, enabled, setTokenUsage]);
+  }, [projectPath, terminalSessionId, enabled, setTokenUsage, fetchProjectStats]);
 
   // Drop the previous project's/terminal's numbers instead of showing them
   // until the next poll lands.
@@ -38,17 +56,6 @@ export function useTokenUsage(projectPath, terminalSessionId, enabled = true) {
     lastUsageRef.current = null;
     setTokenUsage(null);
   }, [projectPath, terminalSessionId, setTokenUsage]);
-
-  const fetchProjectStats = useCallback(async () => {
-    if (!projectPath || !enabled) return;
-
-    try {
-      const stats = await invoke('get_project_stats', { projectPath });
-      setProjectStats(stats);
-    } catch (error) {
-      console.error('Failed to fetch project stats:', error);
-    }
-  }, [projectPath, enabled]);
 
   // Fetch full project stats once per project/activation
   useEffect(() => {

@@ -56,7 +56,7 @@ export function budgetPace({ rows, used, limit, now = new Date() }) {
 
 /**
  * `kind` is 'daily' or 'weekly'; `used` is the number the alerts read
- * (currentUsage.total); `rows` is projectStats.daily_activity, used only for
+ * (the project's day or week, projectUsage); `rows` is projectStats.daily_activity, used only for
  * the daily pace.
  */
 export function Fig14Budget({ kind, limit, used, rows, fallback, now = new Date() }) {

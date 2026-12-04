@@ -4,6 +4,7 @@ import { useTokenBudget } from './TokenBudgetContext';
 import { estimatePromptCost, DEFAULT_MODEL } from '../../config/pricing';
 import { CHARS_PER_TOKEN, toTokens } from './estimateTokens';
 import { Fig24PromptCost } from './Fig24PromptCost';
+import { budgetStatus } from './tokenCalculations';
 
 // What the agent's own system prompt adds to any turn.
 const SYSTEM_OVERHEAD = 500;
@@ -21,7 +22,7 @@ const SECTION_JOIN = 2;
  * really sent; the contents the agent reads afterwards are not counted.
  */
 export function TokenCostEstimate({ promptBase, textareaContent, projectPath }) {
-  const { checkBudgetStatus, getBudget, currentUsage } = useTokenBudget();
+  const { checkBudgetStatus, getBudget, projectUsage } = useTokenBudget();
 
   // Per-section breakdown for the tooltip: depends on the context only.
   const breakdown = useMemo(() => (promptBase?.sections || []).map((s) => ({
@@ -42,9 +43,11 @@ export function TokenCostEstimate({ promptBase, textareaContent, projectPath }) 
   // Nothing to send: don't show the bare system overhead as if it were a prompt.
   if (payloadChars === 0) return null;
 
-  const budget = getBudget(projectPath);
-  const { status } = checkBudgetStatus(projectPath);
-  const wouldExceed = budget?.dailyLimit && (currentUsage.total + estimate) > budget.dailyLimit;
+  // Checked against the project's day and week: the send adds to both.
+  const budget = checkBudgetStatus(projectPath);
+  const { status } = budget;
+  const after = budgetStatus(getBudget(projectPath), { day: projectUsage.day + estimate, week: projectUsage.week + estimate });
+  const wouldExceed = after.limit && after.used > after.limit;
 
   // Status colours come from the theme's own tokens.
   const valueStyle = wouldExceed
@@ -77,7 +80,7 @@ export function TokenCostEstimate({ promptBase, textareaContent, projectPath }) 
           parts={figParts(textChars, breakdown)}
           total={estimate}
           cost={cost}
-          budget={budget?.dailyLimit ? { limit: budget.dailyLimit, used: currentUsage.total } : null}
+          budget={budget.limit ? { limit: budget.limit, used: budget.used } : null}
           fallback={(
             <div className="space-y-1">
               {textChars > 0 && <div>Your prompt: ~{toTokens(textChars).toLocaleString()}</div>}
@@ -88,9 +91,9 @@ export function TokenCostEstimate({ promptBase, textareaContent, projectPath }) 
               <div className="text-muted-foreground">
                 Measured on the payload ({payloadChars.toLocaleString()} chars ÷ {CHARS_PER_TOKEN}). File contents the agent reads are not included.
               </div>
-              {budget?.dailyLimit && (
+              {budget.limit > 0 && (
                 <div className="pt-1 border-t border-border mt-1">
-                  Remaining: {Math.max(0, budget.dailyLimit - currentUsage.total).toLocaleString()} tokens
+                  Remaining {budget.kind}: {Math.max(0, budget.limit - budget.used).toLocaleString()} tokens
                 </div>
               )}
             </div>

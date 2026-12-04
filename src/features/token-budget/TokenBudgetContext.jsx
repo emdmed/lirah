@@ -1,11 +1,10 @@
-import React, { createContext, useContext, useState, useCallback, useMemo, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { useTokenUsageValue } from './tokenUsageStore';
-import { getStartOfDay, getStartOfWeek, formatTokenCount, formatCost, computeCostFromUsage } from './tokenCalculations';
+import { formatTokenCount, formatCost, computeCostFromUsage, periodUsage, budgetStatus } from './tokenCalculations';
 import { prepareChartData, prepareModelBreakdown, calculateEfficiencyMetrics } from './dashboardData';
 import { exportToCSV, exportToJSON } from './exportData';
 import { DEFAULT_MODEL } from '../../config/pricing';
 import { getWorkspaceData, setWorkspaceData } from '../../lib/workspaceStore';
-import { WARN_AT, FAULT_AT } from '../../components/instrument/gauge';
 
 const TokenBudgetContext = createContext(null);
 
@@ -17,30 +16,18 @@ function loadBudgets(workspaceId) {
 
 const NO_USAGE = { total: 0, cost: 0 };
 
-function tokenTotal(tokenUsage) {
-  return tokenUsage ? (tokenUsage.billable_input_tokens || 0) + (tokenUsage.billable_output_tokens || 0) : 0;
-}
-
 function usageSummary(tokenUsage) {
   if (!tokenUsage) return NO_USAGE;
-  const total = tokenTotal(tokenUsage);
+  const total = (tokenUsage.billable_input_tokens || 0) + (tokenUsage.billable_output_tokens || 0);
   const cost = computeCostFromUsage(tokenUsage, tokenUsage.model || DEFAULT_MODEL);
   return { total, cost, model: tokenUsage.model };
 }
 
-function budgetStatus(budgets, path, total) {
-  const limit = budgets[path]?.dailyLimit;
-  if (!limit) return { status: 'none', percentage: 0 };
-  const percentage = Math.min((total / limit) * 100, 100);
-  if (percentage >= FAULT_AT * 100) return { status: 'critical', percentage };
-  if (percentage >= WARN_AT * 100) return { status: 'warning', percentage };
-  return { status: 'ok', percentage };
-}
-
-// The context value holds no live usage: it only changes when budgets, alerts
-// or project stats do. Live usage comes from `tokenUsageStore` (see
-// tokenUsageStore.js), subscribed to by useTokenBudget / useBudgetExhausted,
-// so a usage poll re-renders those readers and nothing else.
+// The context value holds no live session usage: it only changes when
+// budgets, alerts or project stats do. Limits are checked against the
+// project's day and week (`projectUsage`, from project stats). Live session
+// usage comes from `tokenUsageStore` (see tokenUsageStore.js), subscribed to
+// by useTokenBudget, so a usage poll re-renders those readers and nothing else.
 export function TokenBudgetProvider({ children, workspaceId, tokenUsageStore, projectStats, projectPath }) {
   const [storageData, setStorageData] = useState(() => loadBudgets(workspaceId));
 
@@ -138,6 +125,13 @@ export function TokenBudgetProvider({ children, workspaceId, tokenUsageStore, pr
     return calculateEfficiencyMetrics(statsCache, usage);
   }, [statsCache]);
 
+  const projectUsage = useMemo(() => periodUsage(projectStats?.daily_activity), [projectStats]);
+
+  const checkBudgetStatus = useCallback(
+    (path) => budgetStatus(storageData.budgets[path], projectUsage),
+    [storageData.budgets, projectUsage],
+  );
+
   const exportData = useCallback((format, data, timeRange, metadata = {}) => {
     if (format === 'csv') {
       exportToCSV(data, timeRange);
@@ -163,7 +157,9 @@ export function TokenBudgetProvider({ children, workspaceId, tokenUsageStore, pr
     getEfficiencyMetrics,
     exportData,
     projectStats,
-  }), [tokenUsageStore, storageData.budgets, getBudget, setBudget, removeBudget, getAlertState, dismissAlert, resetAlerts, shouldShowAlert, getHistoricalData, getModelBreakdown, getEfficiencyMetrics, exportData, projectStats]);
+    projectUsage,
+    checkBudgetStatus,
+  }), [tokenUsageStore, storageData.budgets, getBudget, setBudget, removeBudget, getAlertState, dismissAlert, resetAlerts, shouldShowAlert, getHistoricalData, getModelBreakdown, getEfficiencyMetrics, exportData, projectStats, projectUsage, checkBudgetStatus]);
 
   return (
     <TokenBudgetContext.Provider value={value}>
@@ -178,28 +174,19 @@ function useTokenBudgetContext() {
   return ctx;
 }
 
-// Budgets plus the tab's live usage (`currentUsage`, `checkBudgetStatus`).
-// Re-renders on every usage change; use useBudgetExhausted when only that
-// flag is needed.
+// Budgets plus the tab's live session usage (`currentUsage`). Re-renders on
+// every usage change; use useBudgetExhausted when only that flag is needed.
 export function useTokenBudget() {
   const ctx = useTokenBudgetContext();
   const tokenUsage = useTokenUsageValue(ctx.tokenUsageStore);
   const currentUsage = useMemo(() => usageSummary(tokenUsage), [tokenUsage]);
-  const { budgets } = ctx;
-  const checkBudgetStatus = useCallback(
-    (path) => budgetStatus(budgets, path, currentUsage.total),
-    [budgets, currentUsage.total],
-  );
-  return useMemo(() => ({ ...ctx, currentUsage, checkBudgetStatus }), [ctx, currentUsage, checkBudgetStatus]);
+  return useMemo(() => ({ ...ctx, currentUsage }), [ctx, currentUsage]);
 }
 
-// True once today's usage has used up `path`'s daily budget. Re-renders only
-// when the flag flips, not on every usage poll.
+// True once the project's day or week has used up `path`'s limit. Reads no
+// live session usage, so a usage poll doesn't re-render it.
 export function useBudgetExhausted(path) {
-  const { tokenUsageStore, budgets } = useTokenBudgetContext();
-  const getSnapshot = () => {
-    const { status, percentage } = budgetStatus(budgets, path, tokenTotal(tokenUsageStore.get()));
-    return status === 'critical' && percentage >= 100;
-  };
-  return useSyncExternalStore(tokenUsageStore.subscribe, getSnapshot);
+  const { checkBudgetStatus } = useTokenBudgetContext();
+  const { status, percentage } = checkBudgetStatus(path);
+  return status === 'critical' && percentage >= 100;
 }

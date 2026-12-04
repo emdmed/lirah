@@ -6,30 +6,32 @@ import { useTokenBudget } from './TokenBudgetContext';
 // fired by the active tab only, held until dismissed. Dismissing (or
 // following the `budget` action) silences that level for today.
 const LEVELS = {
-  warning: { alert: 'daily80', type: 'warning', message: (p) => `Daily token budget at ${p}%` },
-  critical: { alert: 'daily95', type: 'error', message: (p) => `Daily token budget at ${p}%. Sending is paused` },
+  warning: { at: 80, type: 'warning', message: (k, p) => `${k} token budget at ${p}%` },
+  critical: { at: 95, type: 'error', message: (k, p) => `${k} token budget at ${p}%. Sending is paused` },
 };
 
 export function useBudgetAlerts({ projectPath, isActive, onOpenBudget }) {
   const { checkBudgetStatus, shouldShowAlert, dismissAlert } = useTokenBudget();
   const toast = useToast();
 
-  const { status, percentage } = projectPath ? checkBudgetStatus(projectPath) : {};
+  const { status, percentage, kind } = projectPath ? checkBudgetStatus(projectPath) : {};
   const level = LEVELS[status];
-  const show = !!(isActive && level && shouldShowAlert(projectPath, level.alert));
+  // Alert keys stay daily80/daily95 for the daily limit; weekly gets its own.
+  const alert = level && `${kind}${level.at}`;
+  const show = !!(isActive && level && shouldShowAlert(projectPath, alert));
 
   useEffect(() => {
     if (!show) return;
-    toast.toast(level.message(Math.round(percentage)), {
+    toast.toast(level.message(kind === 'weekly' ? 'Weekly' : 'Daily', Math.round(percentage)), {
       type: level.type,
       duration: 0,
-      dedupeKey: `budget:${projectPath}:${level.alert}`,
+      dedupeKey: `budget:${projectPath}:${alert}`,
       action: { label: 'budget', onClick: onOpenBudget },
-      onDismiss: () => dismissAlert(projectPath, level.alert),
+      onDismiss: () => dismissAlert(projectPath, alert),
     });
     // Fire once when the level is reached; dedupeKey covers re-renders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, level, projectPath]);
+  }, [show, level, alert, projectPath]);
 }
 
 // Renders nothing; lets a tab run the hook inside its TokenBudgetProvider.
