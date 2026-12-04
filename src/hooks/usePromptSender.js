@@ -18,6 +18,20 @@ export async function clearCliInput(sessionId) {
 }
 
 /**
+ * Clears the CLI's input line and types `text` into it, without submitting.
+ * Long prompts (a late plan chunk runs to 30 KB) reach the agent in several
+ * reads; without paste markers it can take a later burst for the whole input
+ * and drop the start. Bracketed paste marks both ends, as a real paste would.
+ * ESC is stripped so the text can't end the paste early.
+ */
+export async function typeIntoCli(sessionId, text, { bracketed = false } = {}) {
+  const data = bracketed ? `\x1b[200~${text.replace(/\x1b/g, '')}\x1b[201~` : text;
+  await clearCliInput(sessionId);
+  await invoke('write_to_terminal', { sessionId, data });
+  agentViewSent(sessionId, text);
+}
+
+/**
  * Hook that builds and sends prompts to the terminal.
  *
  * The assembly itself lives in `buildPrompt` so the composer can render the
@@ -80,9 +94,7 @@ export function usePromptSender({
     try {
       // Type the payload, then submit it with a separate carriage return
       // after a short delay.
-      await clearCliInput(terminalSessionId);
-      await invoke('write_to_terminal', { sessionId: terminalSessionId, data: fullCommand });
-      agentViewSent(terminalSessionId, fullCommand);
+      await typeIntoCli(terminalSessionId, fullCommand, { bracketed: !!terminalRef.current?.bracketedPaste?.() });
     } catch (error) {
       sendingRef.current = false;
       console.error('Failed to send to terminal:', error);

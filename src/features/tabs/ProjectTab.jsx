@@ -44,7 +44,7 @@ import { useFileSymbols } from "../file-analysis/useFileSymbols";
 import { useTokenUsage } from "../token-budget/useTokenUsage";
 import { useTokenUsageValue } from "../token-budget/tokenUsageStore";
 import { useTypeChecker } from "../../hooks/useTypeChecker";
-import { clearCliInput, usePromptSender } from "../../hooks/usePromptSender";
+import { typeIntoCli, usePromptSender } from "../../hooks/usePromptSender";
 import { usePromptStore } from "../../hooks/usePromptStore";
 import { usePromptDraft } from "../../hooks/usePromptDraft";
 import { getDraft } from "../../lib/promptDrafts";
@@ -110,6 +110,9 @@ function TabContextFillSync({ tabId, isActive, tokenUsageStore, terminalSessionI
   useTabContextFill(tabId, isActive, tokenUsage, terminalSessionId);
   return null;
 }
+
+// The slash command that starts the CLI on a fresh context.
+const clearCommand = (cli) => (cli === 'opencode' ? '/new' : '/clear');
 
 // Boot placeholder pacing (see ProjectTabInner): how long an agent without
 // Lirah's hooks gets before we stop waiting for its SessionStart, how long its
@@ -467,7 +470,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
   // Claude launcher
   const { launchClaude: launchCli, cliAvailability } = useClaudeLauncher(terminalSessionId, terminalRef, settings.selectedCli);
   // Every launch carries the tab's system prompt; extra arguments (click events) are ignored.
-  const launchClaude = useCallback(() => launchCli(launchOptions({ master, voice: getSettings().agentVoice, comments: getSettings().codeComments })), [launchCli, master]);
+  const launchClaude = useCallback((resumeId) => launchCli(launchOptions({ master, resumeId: typeof resumeId === 'string' ? resumeId : null, voice: getSettings().agentVoice, comments: getSettings().codeComments })), [launchCli, master]);
   // A claude started by hand: stop it and start it again with the plugin.
   const relaunchCli = useCallback(async () => {
     try {
@@ -498,7 +501,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
     const transcript = settings.selectedCli === 'claude-code' ? getTabTranscript(tabId) : null;
     const resume = transcript && await invoke('path_exists', { path: transcript }).catch(() => false);
     const resumeId = resume ? transcript.split(/[\\/]/).pop().replace(/\.jsonl$/, '') : null;
-    return launchCli(launchOptions({ master, resumeId, voice: getSettings().agentVoice, comments: getSettings().codeComments }));
+    return launchClaude(resumeId);
   });
 
   useEffect(() => {
@@ -797,18 +800,10 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
   useEffect(() => {
     if (!tabId) return;
     // Pastes `text` into the terminal and submits it, like the prompt's send.
-    // Long prompts (a late plan chunk runs to 30 KB) reach the agent in several
-    // reads; without paste markers it can take a later burst for the whole
-    // input and drop the start. Bracketed paste marks both ends, as a real
-    // paste would. ESC is stripped so the text can't end the paste early.
     const send = async (text) => {
       const sessionId = getTabSession(tabId);
       if (!sessionId) throw new Error('This tab has no terminal yet');
-      const data = terminalRef.current?.bracketedPaste?.()
-        ? `\x1b[200~${text.replace(/\x1b/g, '')}\x1b[201~`
-        : text;
-      await clearCliInput(sessionId);
-      await invoke('write_to_terminal', { sessionId, data });
+      await typeIntoCli(sessionId, text, { bracketed: !!terminalRef.current?.bracketedPaste?.() });
       await new Promise((resolve) => setTimeout(resolve, 500));
       await invoke('write_to_terminal', { sessionId, data: '\r' });
     };
@@ -830,7 +825,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
       // Only Claude Code reports the new session (a SessionStart hook).
       clearContext: async () => {
         const cli = selectedCliRef.current;
-        await send(cli === 'opencode' ? '/new' : '/clear');
+        await send(clearCommand(cli));
         return { reportsSessionStart: cli === 'claude-code' };
       },
     });
@@ -935,8 +930,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
   const sendCliCommand = useCallback(async (command) => {
     if (!terminalSessionId) return;
     try {
-      await clearCliInput(terminalSessionId);
-      await invoke('write_to_terminal', { sessionId: terminalSessionId, data: command });
+      await typeIntoCli(terminalSessionId, command);
       setTimeout(async () => {
         try {
           await invoke('write_to_terminal', { sessionId: terminalSessionId, data: '\r' });
@@ -951,7 +945,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
   }, [terminalSessionId]);
 
   const handleClearContext = useCallback(
-    () => sendCliCommand(settings.selectedCli === 'opencode' ? '/new' : '/clear'),
+    () => sendCliCommand(clearCommand(settings.selectedCli)),
     [sendCliCommand, settings.selectedCli],
   );
   // Claude Code and opencode both summarise the session with /compact.

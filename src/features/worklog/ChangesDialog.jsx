@@ -12,6 +12,7 @@ import { errorMessage } from '../../lib/errorMessage';
 import { basename, isAbsolute, joinPath } from '../../utils/pathUtils';
 import { useDialog } from '../dialogs/DialogProvider';
 import { useToast } from '../toast';
+import { typeIntoCli } from '../../hooks/usePromptSender';
 import { fallbackTitle } from './changesPrompt';
 import { changesNotes } from './changesNotes';
 import { useChanges, weekRange } from './useChanges';
@@ -86,7 +87,7 @@ export function ChangesDialog({ open, onOpenChange, projectPath, range: given, s
   // Typed and submitted like the prompt box's send (usePromptSender).
   const sendToAgent = async (text) => {
     if (!sessionId) throw new Error('This tab has no terminal yet');
-    await invoke('write_to_terminal', { sessionId, data: text });
+    await typeIntoCli(sessionId, text);
     await new Promise((resolve) => setTimeout(resolve, 500));
     await invoke('write_to_terminal', { sessionId, data: '\r' });
   };
