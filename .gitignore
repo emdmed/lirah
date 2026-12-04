@@ -40,3 +40,9 @@ AGENTS.md
 
 # UI proposal pages (local review boards)
 /ui-proposals
+
+# local artifacts (screen recordings, references, scratch files)
+*.mp4
+/inspiration
+/test-typecheck.ts
+.impeccable/critique/
