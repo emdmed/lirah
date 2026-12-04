@@ -12,7 +12,7 @@ import { RuntimeMenu } from './RuntimeMenu';
 import { AgentView } from '../features/agent-view/AgentView';
 import { useAgentView } from '../features/agent-view/useAgentView';
 
-export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onReady, onSearchFocus, onToggleGitFilter, onFocusChange, sandboxEnabled, networkIsolation, projectDir, onSandboxFailed, isActive = true, reattachKey = null, cli = 'claude-code', cliRunning = false, master = false, paneIndex = 2, name, plan, onPlanBack, onCliChange, cliAvailability, onToggleSandbox, onToggleNetworkIsolation, compactionEnabled, onToggleCompaction, onAgentViewChange, onClearContext }, ref) => {
+export const Terminal = memo(forwardRef(({ theme, onSessionReady, onReady, onSearchFocus, onToggleGitFilter, onFocusChange, sandboxEnabled, networkIsolation, projectDir, onSandboxFailed, isActive = true, reattachKey = null, cli = 'claude-code', cliRunning = false, master = false, paneIndex = 2, name, plan, onPlanBack, onCliChange, cliAvailability, onToggleSandbox, onToggleNetworkIsolation, compactionEnabled, onToggleCompaction, onAgentViewChange, onClearContext }, ref) => {
   const terminalRef = useRef(null);
   const { handleResize, sessionId, reattached, isReady, isFocused, sandboxFailed, searchAddon, searchOpen, searchDecorations, closeSearch } =
     useTerminal(terminalRef, theme, ref, onSearchFocus, onToggleGitFilter, onFocusChange, sandboxEnabled, networkIsolation, projectDir, null, false, isActive, reattachKey);

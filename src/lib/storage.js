@@ -31,13 +31,3 @@ export function loadText(key, fallback = null) {
     return fallback;
   }
 }
-
-/** Store a plain string at `key`. False when it couldn't be written. */
-export function saveText(key, value) {
-  try {
-    localStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
-  }
-}

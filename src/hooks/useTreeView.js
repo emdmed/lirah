@@ -366,14 +366,6 @@ export function useTreeView({ terminalSessionId, setCurrentPath, initializeSearc
     }
   }, [addToAllFiles]);
 
-  const handleGitChanges = useCallback((changes) => {
-    if (changes.newUntracked.length > 0 && !changes.newDeleted.length && !changes.noLongerUntracked.length) {
-      // currentPath not available here, passed via caller
-    } else if (changes.hasChanges) {
-      loadTreeData();
-    }
-  }, [loadTreeData]);
-
   const toggleFolder = useCallback((folderPath) => {
     // Opening a browsing-tree folder for the first time loads its level.
     if (!transientActive && !userExpandedRef.current.has(folderPath)
@@ -466,25 +458,22 @@ export function useTreeView({ terminalSessionId, setCurrentPath, initializeSearc
   }, [treeData, lazyTree, filterActive, debouncedSearchResults, filterTreeBySearch]);
 
   return useMemo(() => ({
-    treeData, setTreeData,
+    treeData,
     treeLoading,
     treeTruncated,
     expandedFolders,
     collapseAllFolders,
     showGitChangesOnly,
     showMarkdownOnly,
-    allFiles,
     loadTreeData,
     handleIncrementalUpdate,
-    handleGitChanges,
     toggleFolder,
-    filterTreeBySearch,
     handleToggleGitFilter,
     handleToggleMarkdownFilter,
     displayedTreeData,
   }), [
-    treeData, treeLoading, treeTruncated, expandedFolders, showGitChangesOnly, showMarkdownOnly, allFiles,
-    loadTreeData, handleIncrementalUpdate, handleGitChanges, toggleFolder, collapseAllFolders,
-    filterTreeBySearch, handleToggleGitFilter, handleToggleMarkdownFilter, displayedTreeData,
+    treeData, treeLoading, treeTruncated, expandedFolders, showGitChangesOnly, showMarkdownOnly,
+    loadTreeData, handleIncrementalUpdate, toggleFolder, collapseAllFolders,
+    handleToggleGitFilter, handleToggleMarkdownFilter, displayedTreeData,
   ]);
 }

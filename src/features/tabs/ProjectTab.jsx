@@ -468,7 +468,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
   });
 
   // Claude launcher
-  const { launchClaude: launchCli, cliAvailability } = useClaudeLauncher(terminalSessionId, terminalRef, settings.selectedCli);
+  const { launchCli, cliAvailability } = useClaudeLauncher(terminalSessionId, terminalRef, settings.selectedCli);
   // Every launch carries the tab's system prompt; extra arguments (click events) are ignored.
   const launchClaude = useCallback((resumeId) => launchCli(launchOptions({ master, resumeId: typeof resumeId === 'string' ? resumeId : null, voice: getSettings().agentVoice, comments: getSettings().codeComments })), [launchCli, master]);
   // A claude started by hand: stop it and start it again with the plugin.
@@ -966,26 +966,11 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
     onClearContext: handleClearContext,
   });
 
-  // Cleanup on unmount: close the terminal. The fs watcher is not stopped
-  // here — useTreeView owns it, and watchers are ref-counted per path, so a
-  // second stop would release another tab's watcher on the same project.
-  // Use a ref so this effect only runs on unmount (empty deps), not when values change
-  const terminalSessionIdCleanupRef = useRef(terminalSessionId);
-  useEffect(() => { terminalSessionIdCleanupRef.current = terminalSessionId; }, [terminalSessionId]);
-
-  useEffect(() => {
-    return () => {
-      if (terminalSessionIdCleanupRef.current) {
-        invoke('close_terminal', { sessionId: terminalSessionIdCleanupRef.current }).catch(() => {});
-      }
-    };
-  }, []);
-
   // Both restart the terminal session, since sandboxing is applied at spawn.
+  // Remounting Terminal (new key) closes the old shell in useTerminal's cleanup.
   const toggleNetwork = useCallback(() => {
     settings.setNetworkIsolation(prev => !prev);
     if (settings.sandboxEnabled && terminalSessionId) {
-      invoke('close_terminal', { sessionId: terminalSessionId }).catch(console.error);
       setTerminalSessionId(null);
       settings.setSandboxFailed(false);
       setTerminalKey(k => k + 1);
@@ -995,12 +980,9 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
   const toggleSandbox = useCallback(() => {
     settings.setSandboxEnabled(prev => !prev);
     settings.setSandboxFailed(false);
-    if (terminalSessionId) {
-      invoke('close_terminal', { sessionId: terminalSessionId }).catch(console.error);
-    }
     setTerminalSessionId(null);
     setTerminalKey(k => k + 1);
-  }, [settings.setSandboxEnabled, settings.setSandboxFailed, terminalSessionId]);
+  }, [settings.setSandboxEnabled, settings.setSandboxFailed]);
 
   const palette = useCommandPalette({ isActive });
 
@@ -1064,12 +1046,6 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
   const retryWithoutSandbox = useCallback(() => {
     settings.setSandboxEnabled(false);
     settings.setSandboxFailed(false);
-    // Read through the ref: this callback must stay stable, or Terminal's
-    // onSandboxFailed effect re-fires and repeats the warning.
-    const sessionId = terminalSessionIdCleanupRef.current;
-    if (sessionId) {
-      invoke('close_terminal', { sessionId }).catch(console.error);
-    }
     setTerminalSessionId(null);
     setTerminalKey(k => k + 1);
   }, [settings.setSandboxEnabled, settings.setSandboxFailed]);

@@ -127,8 +127,5 @@ export function useClaudeLauncher(terminalSessionId, terminalRef, selectedCli = 
     }
   }, [terminalSessionId, terminalRef, selectedCli, toastError]);
 
-  // Keep backward compatibility
-  const launchClaude = launchCli;
-
-  return { launchClaude, launchCli, cliAvailability };
+  return { launchCli, cliAvailability };
 }

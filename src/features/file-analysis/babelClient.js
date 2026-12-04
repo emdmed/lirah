@@ -33,9 +33,9 @@ function getWorker() {
   return worker;
 }
 
-async function runOnMainThread({ op, code, filePath }) {
+async function runOnMainThread({ code, filePath }) {
   const parser = await import('./babelSymbolParser');
-  return op === 'skeleton' ? parser.extractSkeleton(code, filePath) : parser.extractAll(code, filePath);
+  return parser.extractAll(code, filePath);
 }
 
 function run(request) {
@@ -49,6 +49,4 @@ function run(request) {
 }
 
 // { symbols, signatures, skeleton } from a single parse.
-export const analyzeFile = (code, filePath) => run({ op: 'all', code, filePath });
-
-export const analyzeSkeleton = (code, filePath) => run({ op: 'skeleton', code, filePath });
+export const analyzeFile = (code, filePath) => run({ code, filePath });

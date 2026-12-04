@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { currentBranch, repoTop } from '../../lib/git';
 import { hash8, shortId } from '../../lib/ids';
 import {
-  AUTOPILOT_STATUS, CHUNK_STATUS, canMoveChunk, defaultGitConfig, HALT_REASON, noGitConfig, isAutopilotLive, newChunks, nextChunkId, planProgress, planStarted, renumber, runRank, SPLIT_STATUS, toImplemented, toInProgress,
+  AUTOPILOT_STATUS, CHUNK_STATUS, canMoveChunk, defaultGitConfig, HALT_REASON, noGitConfig, isAutopilotLive, newChunks, nextChunkId, planProgress, planStarted, renumber, SPLIT_STATUS, toImplemented, toInProgress,
   planFilesDir, toRolledBack, UNTITLED_PLAN,
 } from './planModel';
 import { useToast } from '../toast';
@@ -603,20 +603,4 @@ export function usePlans(repoRoot) {
 /** Every loaded repo's plans (repoRoot -> plans). */
 export function usePlansByRepo() {
   return useContext(PlansStateContext);
-}
-
-const LIVE = new Set([AUTOPILOT_STATUS.RUNNING, AUTOPILOT_STATUS.PAUSED, AUTOPILOT_STATUS.FAILED]);
-
-/** Auto-pilot runs that need watching, across loaded repos, most urgent first. */
-export function useAutopilotRuns() {
-  const plansByRepo = useContext(PlansStateContext);
-  return useMemo(() => {
-    const runs = [];
-    for (const [repoRoot, plans] of Object.entries(plansByRepo || {})) {
-      for (const plan of plans) {
-        if (LIVE.has(plan.autopilot?.status)) runs.push({ repoRoot, plan });
-      }
-    }
-    return runs.sort((a, b) => runRank(a.plan) - runRank(b.plan));
-  }, [plansByRepo]);
 }

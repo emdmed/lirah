@@ -11,7 +11,6 @@ function update(fn) {
 }
 
 export const usePlanContexts = () => useSetting('planContexts')[0];
-export const getPlanContexts = () => getSettings().planContexts;
 
 /** The context with `id`, or the default. */
 export function planContext(id) {

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useSetting } from '@/features/settings/settingsStore';
 import { FigLabel } from './kit';
 import { FIGURES, figNumber } from './registry';
@@ -88,18 +88,5 @@ export function Figure({
       )}
       {!tooNarrow && n != null && !compact && <FigLabel title={heading} note={note} />}
     </div>
-  );
-}
-
-// A linear scale from [0, domainMax] onto [x0, x1], clamped to the ends.
-// An empty or negative domain maps everything to x0.
-export function useFigureScale(domainMax, x0, x1) {
-  return useCallback(
-    (v) => {
-      if (!(domainMax > 0)) return x0;
-      const t = Math.min(1, Math.max(0, (Number(v) || 0) / domainMax));
-      return x0 + t * (x1 - x0);
-    },
-    [domainMax, x0, x1],
   );
 }

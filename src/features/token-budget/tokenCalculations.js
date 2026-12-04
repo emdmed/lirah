@@ -3,15 +3,6 @@ import { calculateCost } from '../../config/pricing';
 import { WEEK_STARTS_ON } from './timeRanges';
 import { WARN_AT, FAULT_AT } from '../../components/instrument/gauge';
 
-export function getStartOfDay() {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-}
-
-export function getStartOfWeek() {
-  return startOfWeek(new Date(), { weekStartsOn: WEEK_STARTS_ON }).getTime();
-}
-
 export function formatTokenCount(count) {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
   if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;

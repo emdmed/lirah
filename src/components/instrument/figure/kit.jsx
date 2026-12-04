@@ -251,22 +251,3 @@ export function Cmd({ x, y, n, command, color = INK.fg, anchor = 'start' }) {
     </g>
   );
 }
-
-// An inset: dashed projection lines from a span on a scale ([x0, x1] at y)
-// down to a magnified box, labelled with its factor. Children draw inside
-// the box, in the figure's own coordinates.
-export function Inset({ from, box, factor, children }) {
-  const [sx0, sx1, sy] = from;
-  const { x, y, width, height } = box;
-  return (
-    <g>
-      <path
-        d={`M${sx0} ${sy}L${x} ${y}M${sx1} ${sy}L${x + width} ${y}`}
-        style={{ fill: 'none', stroke: INK.faint, strokeWidth: STROKE.hair, strokeDasharray: DASH.fine }}
-      />
-      <rect x={x} y={y} width={width} height={height} style={{ fill: 'none', stroke: INK.edgeStrong, strokeWidth: STROKE.hair }} />
-      {children}
-      {factor != null && <T x={x + width + 8} y={y + height - 1}>{`× ${factor}`}</T>}
-    </g>
-  );
-}

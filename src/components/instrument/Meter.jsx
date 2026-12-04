@@ -26,12 +26,6 @@ const PRINTED_W = 320;
 const C_TOP = 4; // the compact drawing's empty top band, trimmed in place
 const C_H = 22;
 
-export function formatCompact(n) {
-  if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
-  if (n >= 1000) return `${+(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k`;
-  return String(Math.round(n));
-}
-
 export function Meter({ value, max, warnAt = WARN_AT, label, size, readout = true, caution = false, printed, className }) {
   const compact = useFigureCompact();
   const print = size === 'lg' && !compact && (printed ?? true);

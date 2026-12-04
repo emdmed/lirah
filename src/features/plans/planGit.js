@@ -172,9 +172,3 @@ export async function planWorktreeOwner(home, path) {
     return null;
   }
 }
-
-/** Is `path` the plan's working folder, or inside it? */
-export function inWorkDir(plan, path) {
-  const dir = planGit(plan).workDir;
-  return !!dir && !!path && (path === dir || path.startsWith(`${dir}/`));
-}
