@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useSetting } from '../settings/settingsStore';
-import { getAgentHookState, getAgentHookVersion, getAgentTranscript, settleIfInterrupted, subscribeAgentHooks } from '../tabs/agentHookState';
+import { getAgentHookState, getAgentTranscript, settleIfInterrupted, subscribeAgentHooks } from '../tabs/agentHookState';
 import { matches } from '../../lib/shortcuts';
 import { createEmitter } from '../../lib/createStore';
-import { appendRecords, isTuiCommand, showAgentView } from './transcriptItems';
+import { appendRecords, isTuiCommand, showAgentView, trimTurns } from './transcriptItems';
 import { noteSkills } from './skills';
 
 const NONE = [];
@@ -20,8 +20,9 @@ export function agentViewSent(sessionId, text) {
 
 // Prompts sent from the prompt box that the transcript does not hold yet, as
 // `{ text, queued }`: typed but not submitted, or queued behind a running turn.
-function usePending(sessionId, items, working) {
-  const prompts = useMemo(() => items.reduce((n, item) => n + (item.kind === 'prompt'), 0), [items]);
+// `dropped` counts prompts trimmed off the front, so the count keeps rising.
+function usePending(sessionId, items, dropped, working) {
+  const prompts = useMemo(() => dropped + items.reduce((n, item) => n + (item.kind === 'prompt'), 0), [items, dropped]);
   const promptsRef = useRef(prompts);
   promptsRef.current = prompts;
   const workingRef = useRef(working);
@@ -53,27 +54,32 @@ function usePending(sessionId, items, working) {
 // Polled, not watched: an unchanged file costs one stat, and /clear or a
 // resume moves the session to another file, which the hooks report.
 function useTranscript(sessionId, active) {
-  const [items, setItems] = useState(NONE);
-  const read = useRef({ path: null, offset: 0, items: NONE, busy: false });
+  const [view, setView] = useState({ items: NONE, dropped: 0 });
+  const read = useRef({ path: null, offset: 0, items: NONE, dropped: 0, busy: false });
   useEffect(() => {
     if (!sessionId || !active) return;
     let gone = false;
-    const pull = async () => {
+    const pull = async (change) => {
+      if (change && change.sessionId !== sessionId) return;
       const cur = read.current;
       const path = getAgentTranscript(sessionId);
       if (!path || cur.busy) return;
       if (path !== cur.path) {
-        Object.assign(cur, { path, offset: 0, items: NONE });
+        Object.assign(cur, { path, offset: 0, items: NONE, dropped: 0 });
         // The new file may not exist yet; the old conversation must not stay up.
-        setItems(NONE);
+        setView({ items: NONE, dropped: 0 });
       }
       cur.busy = true;
       try {
         const [records, offset] = await invoke('read_transcript', { sessionFile: path, offset: cur.offset });
         cur.offset = offset;
         for (const r of records) if (r.type === 'skills') noteSkills(path, r.content, r.initial);
-        cur.items = appendRecords(cur.items, records);
-        if (!gone) setItems(cur.items);
+        const appended = appendRecords(cur.items, records);
+        if (appended === cur.items) return;
+        const [kept, dropped] = trimTurns(appended);
+        cur.items = kept;
+        cur.dropped += dropped;
+        if (!gone) setView({ items: kept, dropped: cur.dropped });
       } catch (e) {
         console.debug('Transcript unavailable:', e);
       } finally {
@@ -81,15 +87,16 @@ function useTranscript(sessionId, active) {
       }
     };
     pull();
+    // Only this session's events; the interval also passes no change.
     const unsubscribe = subscribeAgentHooks(pull);
-    const timer = setInterval(pull, 1000);
+    const timer = setInterval(() => pull(), 1000);
     return () => {
       gone = true;
       unsubscribe();
       clearInterval(timer);
     };
   }, [sessionId, active]);
-  return items;
+  return view;
 }
 
 /**
@@ -100,11 +107,11 @@ function useTranscript(sessionId, active) {
 export function useAgentView({ sessionId, cli, running, visible, hostRef }) {
   const [enabled] = useSetting('agentView');
   const on = enabled && cli === 'claude-code';
-  const items = useTranscript(sessionId, on && visible);
-  useSyncExternalStore(subscribeAgentHooks, getAgentHookVersion);
-  const hookState = sessionId ? getAgentHookState(sessionId) : null;
+  const { items, dropped } = useTranscript(sessionId, on && visible);
+  // The state object is replaced only on change, so other sessions' events keep the snapshot.
+  const hookState = useSyncExternalStore(subscribeAgentHooks, () => getAgentHookState(sessionId));
   const working = hookState?.state === 'working';
-  const pending = usePending(sessionId, items, working);
+  const pending = usePending(sessionId, items, dropped, working);
 
   const [forcedTerminal, setForcedTerminal] = useState(false);
   // The terminal is up for a slash command's menu or readout; Enter or Esc there closes it.
@@ -182,5 +189,5 @@ export function useAgentView({ sessionId, cli, running, visible, hostRef }) {
     };
   }, [on, visible, shown, working, hostRef, toggle, interrupt]);
 
-  return { on, shown, handoff, items, pending, working, forcedTerminal, toggle, interrupt };
+  return { on, shown, handoff, items, dropped, pending, working, forcedTerminal, toggle, interrupt };
 }

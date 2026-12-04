@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseSkills, rankSkills } from './skills';
-import { appendRecords, editDelta, groupTurns, isTuiCommand, replyTag, showAgentView } from './transcriptItems';
+import { appendRecords, editDelta, groupTurns, isTuiCommand, replyTag, showAgentView, trimTurns } from './transcriptItems';
 
 const user = (content, extra) => ({ type: 'user', content, ...extra });
 const assistant = (...content) => ({ type: 'assistant', content });
@@ -154,5 +154,24 @@ describe('showAgentView', () => {
     const asking = appendRecords(items, [assistant(toolUse('q', 'AskUserQuestion'))]);
     expect(showAgentView({ ...on, items: asking })).toBe(false);
     expect(showAgentView({ ...on, items: appendRecords(asking, [user([toolResult('q', 'yes')])]) })).toBe(true);
+  });
+});
+
+describe('trimTurns', () => {
+  const prompt = (text) => ({ kind: 'prompt', text });
+  const reply = (text) => ({ kind: 'text', text });
+
+  it('keeps the last prompts and counts the ones cut, so numbering carries on', () => {
+    const items = [reply('resumed'), prompt('a'), reply('1'), prompt('b'), reply('2'), prompt('c'), reply('3')];
+    const [kept, dropped] = trimTurns(items, 2);
+    expect(kept).toEqual([prompt('b'), reply('2'), prompt('c'), reply('3')]);
+    expect(dropped).toBe(1);
+    expect(groupTurns(kept, dropped).map((t) => t.n)).toEqual([2, 3]);
+  });
+
+  it('leaves a short transcript alone', () => {
+    const items = [prompt('a'), reply('1')];
+    expect(trimTurns(items, 2)).toEqual([items, 0]);
+    expect(trimTurns(items, 1)).toEqual([items, 0]);
   });
 });

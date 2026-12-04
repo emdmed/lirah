@@ -165,7 +165,7 @@ export const Terminal = memo(forwardRef(({ theme, onResize, onSessionReady, onRe
           }}
         />
         {agentViewShown && (
-          <AgentView items={agentView.items} pending={agentView.pending} working={agentView.working} color={theme?.foreground} palette={theme} onInterrupt={agentView.interrupt} onClear={onClearContext} />
+          <AgentView items={agentView.items} dropped={agentView.dropped} pending={agentView.pending} working={agentView.working} color={theme?.foreground} palette={theme} onInterrupt={agentView.interrupt} onClear={onClearContext} />
         )}
         {searchOpen && <TerminalSearchBar searchAddon={searchAddon} decorations={searchDecorations} onClose={closeSearch} />}
       </div>

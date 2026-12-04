@@ -41,8 +41,7 @@ function tagged(Tag) {
 }
 const TAGGED = { p: tagged('p'), li: tagged('li') };
 
-// shortcut: only the newest turns are drawn, add windowing when long sessions need their history on screen.
-const MAX_TURNS = 40;
+// shortcut: only the newest turns are kept (trimTurns), add windowing when long sessions need their history on screen.
 const FOLD_AT = 3; // finished steps in a row that fold into one line
 const OUT_LINES = 8;
 const SGN_MARKS = 16; // past this many steps, neighbours on the same line share a mark
@@ -367,14 +366,13 @@ function useNow(active) {
  * useAgentView). `color` is the terminal's ink; `palette` is the terminal's
  * theme, whose colours mark what changes, what looks and code.
  */
-export function AgentView({ items, pending, working, color, palette, onInterrupt, onClear }) {
+export function AgentView({ items, dropped, pending, working, color, palette, onInterrupt, onClear }) {
   const scroller = useRef(null);
   const [width] = useSetting('agentViewWidth');
   const [atEnd, setAtEnd] = useState(true);
   const [current, setCurrent] = useState(null);
   const now = useNow(working);
-  const all = useMemo(() => groupTurns(items), [items]);
-  const turns = all.slice(-MAX_TURNS);
+  const turns = useMemo(() => groupTurns(items, dropped), [items, dropped]);
   const lastN = turns.at(-1)?.n;
   // A prompt just sent shows at once, as the turn it will be, until the transcript holds it.
   // Sent while idle, the hook reports the turn before the transcript holds its prompt: the work is this prompt's, not the last turn's.

@@ -67,19 +67,38 @@ export function appendRecords(items, records) {
   return out;
 }
 
+// Kept in memory per tab; older turns are trimmed as the transcript grows.
+export const MAX_TURNS = 40;
+
+/** Items from the MAX_TURNS-th last prompt on, and how many prompts were cut: `[items, dropped]`. */
+export function trimTurns(items, max = MAX_TURNS) {
+  let seen = 0;
+  for (let i = items.length - 1; i > 0; i--) {
+    if (items[i].kind === 'prompt' && ++seen === max) {
+      let dropped = 0;
+      for (let j = 0; j < i; j++) dropped += items[j].kind === 'prompt';
+      return [items.slice(i), dropped];
+    }
+  }
+  return [items, 0];
+}
+
 /**
  * Rows as turns: a prompt and what followed it, each stretch of tool calls
  * one `run` step. `{ n, prompt, steps, start, end }`, where a step is
  * `{ key, item }` or `{ key, tools }`. Rows before the first prompt (a
  * resumed session) make a turn 0 with no prompt.
+ * `dropped` prompts were trimmed off the front, so numbering starts after them.
  */
-export function groupTurns(items) {
+export function groupTurns(items, dropped = 0) {
   const turns = [];
   let turn = null;
+  let n = dropped;
   items.forEach((item, key) => {
     if (item.kind === 'prompt' || !turn) {
       const prompt = item.kind === 'prompt' ? item : null;
-      turn = { n: (turn?.n ?? 0) + (prompt ? 1 : 0), prompt, steps: [], start: item.at, end: item.at };
+      if (prompt) n += 1;
+      turn = { n, prompt, steps: [], start: item.at, end: item.at };
       turns.push(turn);
       if (prompt) return;
     }
