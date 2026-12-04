@@ -155,12 +155,20 @@ export function useTreeView({ terminalSessionId, setCurrentPath, initializeSearc
   }, [initializeSearch]);
 
   // `silent` keeps the current tree on screen while it reloads (no spinner).
+  // `root` moves the tree to a new folder; folders opened under the old root
+  // are dropped and nothing is expanded automatically.
   const loadTreeData = useCallback(async (opts) => {
     try {
       if (!terminalSessionId) {
         setTreeData([]);
         setCurrentPath('Waiting for terminal...');
         return;
+      }
+      if (opts?.root && opts.root !== projectRootRef.current) {
+        projectRootRef.current = opts.root;
+        userExpandedRef.current = new Set();
+        setUserExpandedFolders(userExpandedRef.current);
+        setTransientExpandedFolders(prev => (prev ? new Set() : prev));
       }
       if (opts?.silent !== true) setTreeLoading(true);
       const loadId = ++loadIdRef.current;
@@ -214,18 +222,13 @@ export function useTreeView({ terminalSessionId, setCurrentPath, initializeSearc
     }
   }, [terminalSessionId, setCurrentPath, commitAllFiles]);
 
-  // The root follows `cd` in the shell. Opened folders belong to the old
-  // root, so they are dropped; nothing is expanded automatically.
+  // The root follows `cd` in the shell.
   useEffect(() => {
     if (!followCwd || !terminalSessionId) return undefined;
     const id = setInterval(async () => {
       const cwd = await invoke('get_terminal_cwd', { sessionId: terminalSessionId }).catch(() => null);
       if (!cwd || !projectRootRef.current || cwd === projectRootRef.current) return;
-      projectRootRef.current = cwd;
-      userExpandedRef.current = new Set();
-      setUserExpandedFolders(userExpandedRef.current);
-      setTransientExpandedFolders(prev => (prev ? new Set() : prev));
-      loadTreeData({ silent: true });
+      loadTreeData({ silent: true, root: cwd });
     }, CWD_POLL_MS);
     return () => clearInterval(id);
   }, [followCwd, terminalSessionId, loadTreeData]);

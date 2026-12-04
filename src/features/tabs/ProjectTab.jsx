@@ -593,13 +593,18 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
     if (!terminalSessionId) return;
     try {
       await terminateCliProcess();
-      const safePath = escapeShellPath(bookmark.path);
-      await invoke('write_to_terminal', { sessionId: terminalSessionId, data: `cd ${safePath}\r` });
-      await new Promise(resolve => setTimeout(resolve, 100));
-      await invoke('get_terminal_cwd', { sessionId: terminalSessionId });
+      // The flat view's loadFolders does its own cd and sets the path.
+      if (viewMode === 'flat') {
+        await loadFolders(bookmark.path);
+      } else {
+        await invoke('write_to_terminal', { sessionId: terminalSessionId, data: `cd ${escapeShellPath(bookmark.path)}\r` });
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const cwd = await invoke('get_terminal_cwd', { sessionId: terminalSessionId });
+        // Moving currentPath moves the tab path, branch and stats with it.
+        setCurrentPath(cwd);
+        if (viewMode === 'tree') await treeView.loadTreeData({ root: cwd });
+      }
       updateBookmarkStable(bookmark.id, { lastAccessedAt: Date.now() });
-      if (viewMode === 'flat') await loadFolders();
-      else if (viewMode === 'tree') await treeView.loadTreeData();
       terminalRef.current?.focus?.();
       if (autoLaunch && settings.autoLaunchCli) {
         // Let the cd settle so the CLI starts in the new directory.
@@ -610,7 +615,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
       console.error('Failed to navigate to bookmark:', error);
       toast.error(`Couldn't open ${bookmark.name || bookmark.path}: ${error?.message || error}`);
     }
-  }, [terminalSessionId, viewMode, loadFolders, treeView.loadTreeData, updateBookmarkStable, terminateCliProcess, settings.autoLaunchCli, launchClaude, toast.error]);
+  }, [terminalSessionId, viewMode, loadFolders, setCurrentPath, treeView.loadTreeData, updateBookmarkStable, terminateCliProcess, settings.autoLaunchCli, launchClaude, toast.error]);
 
   // Git changes handler
   const handleGitChanges = useCallback((changes) => {
