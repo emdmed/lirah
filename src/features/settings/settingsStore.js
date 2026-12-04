@@ -239,12 +239,13 @@ const VALIDATORS = {
   planContexts: cleanPlanContexts,
 };
 
-// Keep only known keys whose type matches the default, so a corrupt or
+// Keep known keys only when their type matches the default, so a corrupt or
 // hand-edited blob can't put a string where a boolean belongs. Invalid keys
-// keep their value from `base`.
+// keep their value from `base`. Unknown keys pass through, so a save never
+// drops what a newer build or the CLI wrote.
 export function sanitize(raw, base = SETTINGS_DEFAULTS) {
-  const out = { ...base };
-  if (!raw || typeof raw !== 'object') return out;
+  if (!raw || typeof raw !== 'object') return { ...base };
+  const out = { ...raw, ...base };
   // The old royal nuggets list: only its guilloché (now 'waves') survives.
   if (!('guilloche' in raw) && Array.isArray(raw.royal) && raw.royal.includes('guilloche')) out.guilloche = 'waves';
   // 'horizon' was waves with dunes before scenes had their own setting.
@@ -273,8 +274,9 @@ function readLegacy() {
   return raw;
 }
 
-function persist(next) {
-  saveFile(SETTINGS_FILE, next, { debounce: 300 })
+// An updater, so a conflict re-applies just this key onto the file on disk.
+function persist(key, next) {
+  saveFile(SETTINGS_FILE, (cur) => ({ ...(cur ?? state), [key]: next }), { debounce: 300 })
     .catch((error) => console.warn(`Failed to save ${SETTINGS_FILE}:`, error));
 }
 
@@ -357,7 +359,7 @@ export function setSetting(key, value) {
   const next = typeof value === 'function' ? value(prev) : value;
   if (Object.is(prev, next)) return;
   state = { ...state, [key]: next };
-  persist(state);
+  persist(key, next);
   if (key === 'zenMode') zenShift(next);
   else emit();
 }

@@ -3,9 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const disk = new Map();
 const local = new Map();
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (cmd, { rel, data }) => {
+  invoke: async (cmd, { rel, data, expectedRevision }) => {
     if (cmd === 'store_read') return disk.get(rel) ?? null;
-    const doc = { ...data, version: 1, revision: (disk.get(rel)?.revision ?? 0) + 1 };
+    const revision = disk.get(rel)?.revision ?? 0;
+    if (expectedRevision != null && expectedRevision !== revision) throw { kind: 'conflict', current: disk.get(rel) ?? null };
+    const doc = { ...data, version: 1, revision: revision + 1 };
     disk.set(rel, doc);
     return doc;
   },
@@ -105,6 +107,26 @@ describe('settingsStore', () => {
     await flush();
     expect(disk.get('workspaces/w1/workspace.json').overrides).toEqual({});
     expect(s.getEffectiveSettings('w1').sandboxEnabled).toBe(s.getSettings().sandboxEnabled);
+  });
+
+  it('merges a setting onto an external write to another key', async () => {
+    disk.set('settings.json', { scrollback: 900, version: 1, revision: 1 });
+    const s = await fresh();
+    await s.initSettings();
+    disk.set('settings.json', { scrollback: 900, theme: 'rivendell', version: 1, revision: 2 }); // `lirah theme`
+    s.setSetting('scrollback', 1200);
+    await (await import('../../lib/fileStore.js')).flush();
+    expect(disk.get('settings.json')).toMatchObject({ scrollback: 1200, theme: 'rivendell', revision: 3 });
+  });
+
+  it('keeps unknown keys from disk on save', async () => {
+    disk.set('settings.json', { newerKey: { a: 1 }, scrollback: 'bad', version: 1, revision: 1 });
+    const s = await fresh();
+    await s.initSettings();
+    expect(s.getSettings().scrollback).toBe(10000); // invalid known value dropped
+    s.setSetting('figures', 'compact');
+    await (await import('../../lib/fileStore.js')).flush();
+    expect(disk.get('settings.json')).toMatchObject({ newerKey: { a: 1 }, scrollback: 10000, figures: 'compact' });
   });
 
   it('keeps only known guilloché patterns and lamp styles', async () => {
