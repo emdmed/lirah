@@ -2195,6 +2195,7 @@ dependencies = [
  "dunce",
  "ignore",
  "interprocess",
+ "libc",
  "notify",
  "portable-pty",
  "process-wrap",

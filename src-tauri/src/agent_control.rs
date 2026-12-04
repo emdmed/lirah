@@ -4,9 +4,13 @@
 //! named pipe `\\.\pipe\lirah-control-<pid>` on Windows. A client writes one JSON
 //! line `{session, cmd, args}` and reads one JSON line back, `{ok, data}` or
 //! `{ok: false, error}`. The server doesn't act on requests itself: it emits an
-//! `agent-control` event `{id, sessionId, cmd, args}` to the frontend, which
+//! `agent-control` event `{id, sessionId, sandboxed, cmd, args}` to the frontend, which
 //! applies the command and answers through `agent_control_reply`. A request the
 //! frontend doesn't answer within `REPLY_TIMEOUT` gets an error reply.
+//!
+//! On Unix the server never trusts the client's `session`: it sets it from the
+//! caller's pid (SO_PEERCRED / LOCAL_PEERPID), and marks callers inside a
+//! sandboxed tab, or that it can't identify, as `sandboxed`.
 //!
 //! One socket or pipe per process, so a dev build and an installed app can run
 //! side by side. Sockets left by processes that are gone are removed at
@@ -41,6 +45,9 @@ struct Request {
     cmd: String,
     #[serde(default)]
     args: Value,
+    /// Set by the server, never read from the client.
+    #[serde(skip)]
+    sandboxed: bool,
 }
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -192,9 +199,50 @@ fn serve(
 
 #[cfg(unix)]
 fn handle(app: AppHandle, stream: UnixStream) {
+    use tauri::Manager;
     let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
-    let reply = answer(&|event| app.emit("agent-control", event), read_request(&stream));
+    let request = read_request(&stream).map(|mut req| {
+        let caller = peer_pid(&stream);
+        let state = app.state::<crate::state::AppState>();
+        let found = caller.and_then(|pid| crate::pty::commands::session_of_pid(&state, pid));
+        // No session: a process outside any tab (the user's own shell, the QA
+        // runner). No pid at all: refuse what a sandbox must not do.
+        req.sandboxed = caller.is_none() || found.as_ref().is_some_and(|(_, sandboxed)| *sandboxed);
+        req.session = found.map(|(id, _)| id);
+        req
+    });
+    let reply = answer(&|event| app.emit("agent-control", event), request);
     write_reply(&stream, reply);
+}
+
+/// The connecting process's pid, as seen from this pid namespace.
+#[cfg(target_os = "linux")]
+fn peer_pid(stream: &UnixStream) -> Option<u32> {
+    use std::os::fd::AsRawFd;
+    let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
+    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    // SAFETY: cred and len are valid for writes of the sizes given.
+    let rc = unsafe {
+        libc::getsockopt(stream.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, (&mut cred as *mut libc::ucred).cast(), &mut len)
+    };
+    (rc == 0 && cred.pid > 0).then_some(cred.pid as u32)
+}
+
+#[cfg(target_vendor = "apple")]
+fn peer_pid(stream: &UnixStream) -> Option<u32> {
+    use std::os::fd::AsRawFd;
+    let mut pid: libc::pid_t = 0;
+    let mut len = std::mem::size_of::<libc::pid_t>() as libc::socklen_t;
+    // SAFETY: pid and len are valid for writes of the sizes given.
+    let rc = unsafe {
+        libc::getsockopt(stream.as_raw_fd(), libc::SOL_LOCAL, libc::LOCAL_PEERPID, (&mut pid as *mut libc::pid_t).cast(), &mut len)
+    };
+    (rc == 0 && pid > 0).then_some(pid as u32)
+}
+
+#[cfg(all(unix, not(any(target_os = "linux", target_vendor = "apple"))))]
+fn peer_pid(_stream: &UnixStream) -> Option<u32> {
+    None
 }
 
 /// Pipes have no read timeout: the request is read on a helper thread. At the
@@ -302,6 +350,7 @@ fn relay(emit: &dyn Fn(Value) -> tauri::Result<()>, req: Request) -> Value {
     let event = json!({
         "id": id,
         "sessionId": req.session,
+        "sandboxed": req.sandboxed,
         "cmd": req.cmd,
         "args": req.args,
     });
@@ -347,6 +396,19 @@ pub fn agent_control_reply(
 #[cfg(test)]
 mod relay_tests {
     use super::*;
+
+    #[cfg(any(target_os = "linux", target_vendor = "apple"))]
+    #[test]
+    fn peer_pid_is_the_connecting_process() {
+        let (a, _b) = UnixStream::pair().unwrap();
+        assert_eq!(peer_pid(&a), Some(std::process::id()));
+    }
+
+    #[test]
+    fn client_cannot_claim_sandboxed_false() {
+        let req: Request = serde_json::from_str(r#"{"cmd":"x","sandboxed":false}"#).unwrap();
+        assert!(!req.sandboxed); // skipped field: only the server sets it
+    }
 
     #[test]
     fn qa_whoami_answers_with_the_token() {

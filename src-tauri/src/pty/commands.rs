@@ -450,6 +450,31 @@ fn session_pid(state: &AppState, session_id: &str) -> Result<u32, String> {
         .ok_or_else(|| "Process has no PID".to_string())
 }
 
+/// The session whose shell is `pid` or one of its ancestors, and whether that
+/// session is sandboxed. Blocking: walks the process tree.
+pub fn session_of_pid(state: &AppState, pid: u32) -> Option<(String, bool)> {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    let shells: HashMap<u32, (String, bool)> = state
+        .lock()
+        .ok()?
+        .pty_sessions
+        .iter()
+        .filter_map(|(id, s)| Some((s.child.process_id()?, (id.clone(), s.sandboxed))))
+        .collect();
+    let mut sys = System::new();
+    let mut current = pid;
+    // Bounded so a pid cycle (reuse mid-walk) can't loop forever.
+    for _ in 0..64 {
+        if let Some(found) = shells.get(&current) {
+            return Some(found.clone());
+        }
+        let p = Pid::from_u32(current);
+        sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[p]), true, ProcessRefreshKind::nothing());
+        current = sys.process(p)?.parent()?.as_u32();
+    }
+    None
+}
+
 /// Find a descendant of `root` whose process name contains `target`
 /// (lowercase). Blocking: run it off the main thread.
 fn find_descendant(root: u32, target: &str) -> Option<u32> {

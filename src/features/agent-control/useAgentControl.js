@@ -27,6 +27,7 @@ import { getTabPrompt } from '../tabs/tabPrompts';
 import { getTabTranscript } from '../../lib/terminalSessions';
 import { getSessionTerminal, getTabSession } from '../tabs/terminalActivity';
 import { keyBytes } from './keyNames';
+import { refuseSandboxed } from './sandboxRefusal';
 import { outputSince, subscribeOutput, watchOutput } from '../tabs/outputTail';
 import { hash8 } from '../../lib/ids';
 import { artifactName, artifactsRel } from '../../lib/lirahPaths';
@@ -58,7 +59,7 @@ function until(check, ms, subscribe = subscribeAgentHooks) {
 }
 
 // Answers the `lirah` CLI. The Rust control server relays each request as an
-// `agent-control` event {id, sessionId, cmd, args}; every one gets exactly one
+// `agent-control` event {id, sessionId, sandboxed, cmd, args}; every one gets exactly one
 // agent_control_reply. Mount once, inside the app's providers (it needs the
 // tab and bookmark contexts).
 
@@ -876,7 +877,7 @@ export function useAgentControl() {
     const reply = (id, ok, data, error) => invoke('agent_control_reply', { id, ok, data, error })
       .catch((e) => console.warn('agent_control_reply failed:', e));
 
-    const handle = async ({ id, sessionId, cmd, args }) => {
+    const handle = async ({ id, sessionId, sandboxed, cmd, args }) => {
       // Work a handler defers until its reply has gone out.
       const deferred = [];
       const later = (fn) => deferred.push(fn);
@@ -885,6 +886,7 @@ export function useAgentControl() {
           throw new Error('agent control is off in Lirah\'s settings (Agent → Agent control)');
         }
         const [name, positional] = normalize(cmd, args);
+        refuseSandboxed(name, sandboxed);
         const handler = handlers[name];
         if (!handler) {
           throw new Error(`unknown command "${name}"; known: ${Object.keys(handlers).join(', ')}`);
