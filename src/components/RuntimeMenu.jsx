@@ -57,7 +57,8 @@ export function RuntimeMenu({
   );
 
   return (
-    <DropdownMenu>
+    // With FIG.10 to show, hover keeps the figure and a click opens the menu.
+    <DropdownMenu hover={!drawn}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
@@ -88,11 +89,7 @@ export function RuntimeMenu({
               fallback={<div className="px-2 py-1">Sandbox · on</div>}
             />
           </TooltipContent>
-        ) : (
-          <TooltipContent title="Agent" hint="click to change">
-            {cliName}{sandboxEnabled && sandboxFailed ? ' · sandbox failed' : ''} · agent, sandbox and index
-          </TooltipContent>
-        )}
+        ) : null}
       </Tooltip>
       <DropdownMenuContent align="start" className="w-60 text-xs">
         <DropdownMenuLabel>Agent</DropdownMenuLabel>

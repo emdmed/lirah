@@ -12,7 +12,7 @@ import { FileGroupsMenuItems } from "../../features/file-groups";
 export function ProjectToolbar({ projectPath, onLoadGroup, onSaveGroup, fileCount, label = "project", trigger }) {
   return (
     <div className="flex items-center gap-0.5">
-      <DropdownMenu>
+      <DropdownMenu hover>
         <DropdownMenuTrigger asChild>
           {trigger ?? <Button variant="ghost" size="panel" aria-label="Project actions and saved sets">
             {label}

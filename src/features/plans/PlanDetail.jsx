@@ -385,7 +385,7 @@ export function PlanDetail({ plan }) {
               revise
             </PanelButton>
             {/* What happens to the plan, out of the way of the views; destructive last (DESIGN rule 14). */}
-            <DropdownMenu>
+            <DropdownMenu hover>
               <DropdownMenuTrigger asChild>
                 <PanelButton icon={ChevronDown} title="Re-split, shelve, cancel or delete this plan" className="flex-row-reverse">options</PanelButton>
               </DropdownMenuTrigger>

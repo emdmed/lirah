@@ -122,7 +122,7 @@ export function WorklogPane({ projectPath }) {
           ]}
         />
         {repo && (
-          <DropdownMenu>
+          <DropdownMenu hover>
             <DropdownMenuTrigger
               aria-label={`Log scope: ${scopeLabel}`}
               title={scopeLabel}

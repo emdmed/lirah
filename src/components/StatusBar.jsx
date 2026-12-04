@@ -268,18 +268,13 @@ export const StatusBar = memo(({
         )}
 
         {/* Settings, the final anchor */}
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="panel" aria-label="Settings and actions">
-                  <Settings size={12} className="text-muted-foreground" aria-hidden="true" />
-                  <span className="text-muted-foreground max-[660px]:hidden">settings</span>
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent title="Settings" hint="click for actions">preferences and quick actions</TooltipContent>
-          </Tooltip>
+        <DropdownMenu hover>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="panel" aria-label="Settings and actions">
+              <Settings size={12} className="text-muted-foreground" aria-hidden="true" />
+              <span className="text-muted-foreground max-[660px]:hidden">settings</span>
+            </Button>
+          </DropdownMenuTrigger>
           {/* Preferences live in the Settings dialog; this menu keeps actions. */}
           <DropdownMenuContent align="end" className="w-56 text-xs">
             <DropdownMenuItem onClick={onOpenSettings} className="cursor-pointer py-1">

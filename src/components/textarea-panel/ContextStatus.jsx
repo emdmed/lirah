@@ -309,7 +309,7 @@ export const ContextStatus = memo(function ContextStatus({
 
   // The ways to add, in pane order; folded into one menu when the pane is narrow.
   const adders = narrow ? (
-    <DropdownMenu open={addOpen} onOpenChange={setAddOpen}>
+    <DropdownMenu hover open={addOpen} onOpenChange={setAddOpen}>
       <DropdownMenuTrigger asChild>
         <Ghost title="Add to what goes with your next prompt" aria-label="Add to what goes with your next prompt">
           add

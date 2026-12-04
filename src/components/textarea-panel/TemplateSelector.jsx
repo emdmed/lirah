@@ -57,7 +57,7 @@ export function TemplateSelector({
           <Close size={10} className="flex-shrink-0 hover:opacity-70" />
         </Badge>
       )}
-      <DropdownMenu open={open} onOpenChange={onOpenChange}>
+      <DropdownMenu hover open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger asChild>
           {trigger ?? <Button
             variant="ghost"

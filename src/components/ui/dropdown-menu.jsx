@@ -4,15 +4,31 @@ import { Check, ChevronRight, Empty } from "@/components/icons";
 
 import { cn } from "@/lib/utils"
 import { Keycap } from "@/components/instrument/Keycap"
+import { useHoverOpen } from "@/hooks/useHoverOpen"
 
 // Focus (keyboard and pointer) is a 1px inset ink outline, not a tint, so the
 // row keeps its colours; a destructive item stays in fault while focused.
 const FOCUS =
   "focus:text-foreground focus:shadow-[inset_0_0_0_1px_var(--ins-legend)] data-[highlighted]:shadow-[inset_0_0_0_1px_var(--ins-legend)]"
 
-const DropdownMenu = DropdownMenuPrimitive.Root
+// Handlers that open a `hover` menu, for its trigger and content.
+const HoverContext = React.createContext(null)
 
-const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
+// `hover` opens the menu when the mouse rests on its trigger, in place of a tooltip.
+function DropdownMenu({ hover = false, open, onOpenChange, ...props }) {
+  const menu = useHoverOpen({ open, onOpenChange })
+  if (!hover) return <DropdownMenuPrimitive.Root open={open} onOpenChange={onOpenChange} {...props} />
+  return (
+    <HoverContext.Provider value={menu}>
+      <DropdownMenuPrimitive.Root {...props} {...menu.root} />
+    </HoverContext.Provider>
+  )
+}
+
+const DropdownMenuTrigger = React.forwardRef((props, ref) => (
+  <DropdownMenuPrimitive.Trigger ref={ref} {...React.useContext(HoverContext)?.trigger} {...props} />
+))
+DropdownMenuTrigger.displayName = DropdownMenuPrimitive.Trigger.displayName
 
 const DropdownMenuGroup = DropdownMenuPrimitive.Group
 
@@ -57,6 +73,7 @@ const DropdownMenuContent = React.forwardRef(({ className, sideOffset = 4, ...pr
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
+      {...React.useContext(HoverContext)?.content}
       sideOffset={sideOffset}
       className={cn(
         "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-none border-0 ins-veil bg-[var(--ins-raised)] p-1 text-popover-foreground font-mono",

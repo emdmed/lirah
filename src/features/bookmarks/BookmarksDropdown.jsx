@@ -29,7 +29,7 @@ export function BookmarksDropdown({ onNavigate, onAdd }) {
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu hover>
       <DropdownMenuTrigger asChild>
         <PanelButton icon={Star} title="Starred projects  ·  Ctrl+P" aria-label="Starred projects" />
       </DropdownMenuTrigger>

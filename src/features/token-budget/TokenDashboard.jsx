@@ -231,7 +231,7 @@ export function TokenDashboard({ open, onOpenChange, tokenUsage, projectStats, r
                 />
               )}
 
-              <DropdownMenu>
+              <DropdownMenu hover>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="sm">
                     <Download size={12} />

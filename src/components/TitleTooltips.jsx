@@ -114,6 +114,8 @@ export function TitleTooltips() {
       radix = inRadix;
       if (!hold(next) || radix) return;
       timer = setTimeout(() => {
+        // A hover menu opened from this trigger already answers the hover.
+        if (next.closest('[aria-haspopup][aria-expanded="true"]')) return;
         const text = owner === next && next.isConnected && hold(next);
         if (text) setTip({ text, rect: next.getBoundingClientRect() });
       }, SHOW_DELAY);
