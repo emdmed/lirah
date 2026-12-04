@@ -46,13 +46,18 @@ pub async fn summarize_worklog(project_dir: String, prompt: String, model: Strin
 }
 
 /// Run a headless claude command with `prompt` on stdin; stdout on success.
+/// Killed after five minutes, so a hung claude can't hold its caller forever.
 pub(crate) fn claude_print(cmd: &str, project_dir: &str, prompt: &str) -> Result<String, String> {
-    claude_print_within(cmd, project_dir, prompt, None)
+    claude_print_within(cmd, project_dir, prompt, Some(Duration::from_secs(5 * 60)))
 }
 
 /// `claude_print` that kills claude and fails once `timeout` passes.
 fn claude_print_within(cmd: &str, project_dir: &str, prompt: &str, timeout: Option<Duration>) -> Result<String, String> {
-    let mut child = crate::util::login_shell_command(cmd)
+    let mut command = crate::util::login_shell_command(cmd);
+    // Own process group, so a timeout kills claude too, not just the login shell.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut child = command
         .current_dir(project_dir)
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
@@ -61,10 +66,10 @@ fn claude_print_within(cmd: &str, project_dir: &str, prompt: &str, timeout: Opti
         .spawn()
         .map_err(|e| format!("Failed to start claude: {}", e))?;
 
+    // On a thread: a claude that never reads stdin would block a long prompt's write past the deadline.
     if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(prompt.as_bytes())
-            .map_err(|e| format!("Failed to send the prompt to claude: {}", e))?;
+        let prompt = prompt.to_string();
+        std::thread::spawn(move || stdin.write_all(prompt.as_bytes()));
     }
 
     let output = match timeout {
@@ -103,6 +108,12 @@ fn wait_with_deadline(mut child: Child, timeout: Duration) -> Result<Output, Str
             return Ok(Output { status, stdout, stderr });
         }
         if Instant::now() >= deadline {
+            #[cfg(unix)]
+            // SAFETY: plain syscall; a negative pid names the child's process group.
+            unsafe {
+                libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+            }
+            // shortcut: on Windows only the shell dies, not claude under it; use a JobObject if that bites.
             let _ = child.kill();
             let _ = child.wait();
             // The drain threads are left behind: a grandchild may still hold the pipes.
@@ -224,6 +235,21 @@ mod tests {
         let start = Instant::now();
         assert!(wait_with_deadline(child, Duration::from_millis(300)).unwrap_err().contains("timed out"));
         assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn wait_with_deadline_kills_the_whole_process_group() {
+        use std::os::unix::process::CommandExt;
+        let marker = std::env::temp_dir().join(format!("lirah-group-kill-{}", std::process::id()));
+        let _ = std::fs::remove_file(&marker);
+        // The inner shell outlives a kill of the outer one alone, and touches the marker once cat sees EOF.
+        let script = format!("sh -c 'cat; touch {}'; true", marker.display());
+        let child = Command::new("sh").args(["-c", &script]).process_group(0)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        assert!(wait_with_deadline(child, Duration::from_millis(300)).is_err());
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!marker.exists());
     }
 
     #[cfg(unix)]

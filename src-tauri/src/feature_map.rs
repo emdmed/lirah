@@ -61,7 +61,7 @@ fn build(dir: &str, prompt: &str, update_prompt: Option<&str>) -> Result<String,
 
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| format!("Failed to create {}: {}", path.display(), e))?;
     let json = serde_json::to_string_pretty(&map).map_err(|e| e.to_string())?;
-    std::fs::write(&path, json + "\n").map_err(|e| format!("Failed to write features.json: {}", e))?;
+    crate::store::write_atomic(&path, (json + "\n").as_bytes(), 0o666).map_err(|e| format!("Failed to write features.json: {}", e))?;
     Ok(summary)
 }
 

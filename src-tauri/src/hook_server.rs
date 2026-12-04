@@ -58,7 +58,9 @@ pub fn token() -> Option<&'static str> {
                         thread::sleep(Duration::from_millis(50));
                     }
                     Some(t).filter(|t| !t.is_empty())
-                }),
+                })
+                // Still empty: its writer died between create and write, so replace the file.
+                .or_else(|| crate::store::write_atomic(&path, fresh.as_bytes(), 0o600).ok().map(|()| fresh)),
             }
         })
         .as_deref()

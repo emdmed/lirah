@@ -110,19 +110,33 @@ pub fn write_at(base: &Path, rel: &str, data: Value, expected_revision: Option<u
 
     let dir = path.parent().ok_or_else(|| io("store path has no parent"))?;
     fs::create_dir_all(dir).map_err(io)?;
+    let json = serde_json::to_string_pretty(&doc).map_err(io)?;
+    write_atomic(&path, json.as_bytes(), 0o666).map_err(|e| io(format!("{}: {e}", path.display())))?;
+    Ok(doc)
+}
+
+/// Write `bytes` to a temp file beside `path` and rename it over `path`, so
+/// readers never see half a file. `mode` is the new file's unix permissions.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8], mode: u32) -> std::io::Result<()> {
+    let dir = path.parent().unwrap_or(Path::new("."));
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = dir.join(format!(".{name}.tmp-{}", std::process::id()));
     let result = (|| {
-        let mut file = fs::File::create(&tmp)?;
-        file.write_all(serde_json::to_string_pretty(&doc)?.as_bytes())?;
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, mode);
+        #[cfg(not(unix))]
+        let _ = mode;
+        let mut file = options.open(&tmp)?;
+        file.write_all(bytes)?;
         file.sync_all()?;
-        fs::rename(&tmp, &path)
+        fs::rename(&tmp, path)
     })();
-    if let Err(e) = result {
+    if result.is_err() {
         let _ = fs::remove_file(&tmp);
-        return Err(io(format!("{}: {e}", path.display())));
     }
-    Ok(doc)
+    result
 }
 
 /// Append one line to a plain text log (JSON lines, not a store doc), creating
