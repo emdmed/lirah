@@ -29,9 +29,6 @@ pub struct TokenUsage {
     pub last_cache_read_tokens: u64,
     #[serde(default)]
     pub last_cache_creation_tokens: u64,
-    /// Estimated cost (USD) of the most recent assistant turn alone.
-    #[serde(default)]
-    pub last_cost: f64,
     /// Model id of the most recent assistant turn (picks the context window).
     #[serde(default)]
     pub last_model: Option<String>,
@@ -61,9 +58,8 @@ pub struct SessionInfo {
     pub last_input_tokens: u64,
     pub last_cache_read_tokens: u64,
     pub last_cache_creation_tokens: u64,
-    pub last_cost: f64,
     pub last_model: Option<String>,
-    /// Usage per (local day, model) of this session and its subagents; costless.
+    /// Usage per (local day, model) of this session and its subagents.
     #[serde(skip)]
     pub daily: Vec<DailyActivity>,
 }
@@ -121,7 +117,6 @@ pub struct DailyActivity {
     pub billable_input_tokens: u64,
     pub billable_output_tokens: u64,
     pub message_count: u64,
-    pub cost: f64,
 }
 
 /// Local calendar day (YYYY-MM-DD) of an RFC 3339 message timestamp.
@@ -131,7 +126,7 @@ fn local_day(ts: &str) -> Option<String> {
 }
 
 /// Merge the sessions' per-day buckets into one row per (day, model), newest
-/// day first, with cost.
+/// day first.
 fn fold_daily(sessions: &[SessionInfo]) -> Vec<DailyActivity> {
     let mut by_key: HashMap<(String, Option<String>), DailyActivity> = HashMap::new();
     for d in sessions.iter().flat_map(|s| &s.daily) {
@@ -150,9 +145,6 @@ fn fold_daily(sessions: &[SessionInfo]) -> Vec<DailyActivity> {
     }
     let mut daily: Vec<DailyActivity> = by_key.into_values().collect();
     daily.sort_by(|a, b| b.date.cmp(&a.date));
-    for activity in &mut daily {
-        activity.cost = calculate_cost(activity.input_tokens, activity.output_tokens, activity.cache_read_input_tokens, activity.cache_creation_input_tokens, activity.model.as_deref().unwrap_or("claude-sonnet-4-5-20250929"));
-    }
     daily
 }
 
@@ -374,7 +366,6 @@ fn usage_from_session(session: SessionInfo, tab_bound: bool) -> TokenUsage {
         last_input_tokens: session.last_input_tokens,
         last_cache_read_tokens: session.last_cache_read_tokens,
         last_cache_creation_tokens: session.last_cache_creation_tokens,
-        last_cost: session.last_cost,
         last_model: session.last_model,
         session_id: if session.session_id.is_empty() { None } else { Some(session.session_id) },
         tab_bound,
@@ -520,21 +511,6 @@ fn get_project_stats_internal(project_path: &str) -> Result<ProjectStats, String
     })
 }
 
-fn calculate_cost(input_tokens: u64, output_tokens: u64, cache_read: u64, cache_creation: u64, model: &str) -> f64 {
-    let (input_rate, output_rate, cache_read_rate, cache_write_rate) = if model.contains("opus") {
-        (15.0, 75.0, 1.88, 18.75)
-    } else {
-        (3.0, 15.0, 0.375, 3.75)
-    };
-
-    let input_cost = (input_tokens as f64 / 1_000_000.0) * input_rate;
-    let output_cost = (output_tokens as f64 / 1_000_000.0) * output_rate;
-    let cache_read_cost = (cache_read as f64 / 1_000_000.0) * cache_read_rate;
-    let cache_write_cost = (cache_creation as f64 / 1_000_000.0) * cache_write_rate;
-
-    input_cost + output_cost + cache_read_cost + cache_write_cost
-}
-
 #[derive(Serialize)]
 pub struct AllProjectsStats {
     pub projects: Vec<ProjectSummary>,
@@ -546,7 +522,6 @@ pub struct ProjectSummary {
     pub path: String,
     pub name: String,
     pub total_tokens: u64,
-    pub total_cost: f64,
     pub session_count: u64,
     pub message_count: u64,
     pub last_activity: String,
@@ -559,7 +534,6 @@ pub struct ProjectSummary {
 #[derive(Serialize)]
 pub struct AllProjectsTotals {
     pub all_projects_tokens: u64,
-    pub all_projects_cost: f64,
     pub total_sessions: u64,
 }
 
@@ -577,7 +551,6 @@ fn get_all_projects_stats_internal() -> Result<AllProjectsStats, String> {
             projects: vec![],
             totals: AllProjectsTotals {
                 all_projects_tokens: 0,
-                all_projects_cost: 0.0,
                 total_sessions: 0,
             },
         });
@@ -588,7 +561,6 @@ fn get_all_projects_stats_internal() -> Result<AllProjectsStats, String> {
 
     let mut projects = Vec::new();
     let mut total_tokens: u64 = 0;
-    let mut total_cost: f64 = 0.0;
     let mut total_sessions: u64 = 0;
 
     for entry in entries.flatten() {
@@ -647,7 +619,6 @@ fn get_all_projects_stats_internal() -> Result<AllProjectsStats, String> {
 
         let daily_activity = fold_daily(&sessions);
 
-        let proj_cost: f64 = daily_activity.iter().map(|a| a.cost).sum();
         let last_activity = sessions.first().map(|s| s.timestamp.clone()).unwrap_or_default();
         let last_activity_date = if last_activity.len() >= 10 { last_activity[..10].to_string() } else { last_activity.clone() };
 
@@ -665,14 +636,12 @@ fn get_all_projects_stats_internal() -> Result<AllProjectsStats, String> {
         let session_count = sessions.len() as u64;
 
         total_tokens += proj_tokens;
-        total_cost += proj_cost;
         total_sessions += session_count;
 
         projects.push(ProjectSummary {
             path: raw_dir_name,
             name: dir_name,
             total_tokens: proj_tokens,
-            total_cost: proj_cost,
             session_count,
             message_count: proj_messages,
             last_activity: last_activity_date,
@@ -683,14 +652,10 @@ fn get_all_projects_stats_internal() -> Result<AllProjectsStats, String> {
         });
     }
 
-    // Sort by cost descending
-    projects.sort_by(|a, b| b.total_cost.partial_cmp(&a.total_cost).unwrap_or(std::cmp::Ordering::Equal));
-
     Ok(AllProjectsStats {
         projects,
         totals: AllProjectsTotals {
             all_projects_tokens: total_tokens,
-            all_projects_cost: total_cost,
             total_sessions,
         },
     })
@@ -836,15 +801,6 @@ fn build_session_info(path: &PathBuf, c: &CachedSession) -> SessionInfo {
     let last_input = last.and_then(|u| u.input_tokens).unwrap_or(0);
     let last_cache_read = last.and_then(|u| u.cache_read_input_tokens).unwrap_or(0);
     let last_cache_creation = last.and_then(|u| u.cache_creation_input_tokens).unwrap_or(0);
-    let last_cost = last.map_or(0.0, |u| {
-        calculate_cost(
-            last_input,
-            u.output_tokens.unwrap_or(0),
-            last_cache_read,
-            last_cache_creation,
-            c.last_model.as_deref().unwrap_or("claude-sonnet-4-5-20250929"),
-        )
-    });
     SessionInfo {
         session_id: c.session_id.clone(),
         session_file: crate::paths::to_app(path),
@@ -861,7 +817,6 @@ fn build_session_info(path: &PathBuf, c: &CachedSession) -> SessionInfo {
         last_input_tokens: last_input,
         last_cache_read_tokens: last_cache_read,
         last_cache_creation_tokens: last_cache_creation,
-        last_cost,
         last_model: c.last_model.clone(),
         daily: c
             .daily
@@ -877,7 +832,6 @@ fn build_session_info(path: &PathBuf, c: &CachedSession) -> SessionInfo {
                 billable_input_tokens: t.input + t.cache_creation,
                 billable_output_tokens: t.output,
                 message_count: t.messages,
-                cost: 0.0,
             })
             .collect(),
     }
@@ -1041,8 +995,6 @@ mod tests {
             info.last_input_tokens + info.last_cache_read_tokens + info.last_cache_creation_tokens,
             info.context_tokens
         );
-        let expected = calculate_cost(3, 7, 1000, 50, "claude-sonnet-4-5-20250929");
-        assert!((info.last_cost - expected).abs() < 1e-12);
         assert_eq!(info.last_model.as_deref(), Some("claude-sonnet-4-5-20250929"));
         // Cumulative totals still cover both assistant messages; the
         // usage-less user line is ignored.

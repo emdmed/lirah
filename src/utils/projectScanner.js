@@ -34,7 +34,8 @@ export async function scanAllProjects(forceRefresh = false) {
       cost: computeCostFromUsage(s, s.model),
       project: p.name,
     })),
-  })).map(p => ({ ...p, totalCost: p.sessions.reduce((n, s) => n + s.cost, 0) }));
+  })).map(p => ({ ...p, totalCost: p.sessions.reduce((n, s) => n + s.cost, 0) }))
+    .sort((a, b) => b.totalCost - a.totalCost);
 
   const totals = {
     allProjectsTokens: raw.totals.all_projects_tokens,

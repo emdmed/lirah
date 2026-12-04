@@ -8,11 +8,10 @@ import { scanAllProjects } from './projectScanner';
 import { getModelPricing } from '../config/pricing';
 
 describe('scanAllProjects', () => {
-  it('prices cache writes from the JS table and ignores the Rust cost fields', async () => {
+  it('prices cache writes from the JS table', async () => {
     invoke.mockResolvedValue({
       projects: [{
         name: 'p',
-        total_cost: 999,
         sessions: [{
           model: 'claude-opus-5-5',
           input_tokens: 1_000_000,
@@ -21,7 +20,7 @@ describe('scanAllProjects', () => {
           cache_creation_input_tokens: 1_000_000,
         }],
       }],
-      totals: { all_projects_cost: 999 },
+      totals: {},
     });
     const { projects, totals } = await scanAllProjects(true);
     const r = getModelPricing('claude-opus-5-5');
