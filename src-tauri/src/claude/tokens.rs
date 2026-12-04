@@ -63,6 +63,9 @@ pub struct SessionInfo {
     pub last_cache_creation_tokens: u64,
     pub last_cost: f64,
     pub last_model: Option<String>,
+    /// Usage per (local day, model) of this session and its subagents; costless.
+    #[serde(skip)]
+    pub daily: Vec<DailyActivity>,
 }
 
 #[derive(Deserialize)]
@@ -121,12 +124,36 @@ pub struct DailyActivity {
     pub cost: f64,
 }
 
-fn parse_timestamp(ts: &str) -> Option<String> {
-    if ts.len() >= 10 {
-        Some(ts[..10].to_string())
-    } else {
-        None
+/// Local calendar day (YYYY-MM-DD) of an RFC 3339 message timestamp.
+fn local_day(ts: &str) -> Option<String> {
+    let t = chrono::DateTime::parse_from_rfc3339(ts).ok()?;
+    Some(t.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string())
+}
+
+/// Merge the sessions' per-day buckets into one row per (day, model), newest
+/// day first, with cost.
+fn fold_daily(sessions: &[SessionInfo]) -> Vec<DailyActivity> {
+    let mut by_key: HashMap<(String, Option<String>), DailyActivity> = HashMap::new();
+    for d in sessions.iter().flat_map(|s| &s.daily) {
+        let entry = by_key.entry((d.date.clone(), d.model.clone())).or_insert_with(|| DailyActivity {
+            date: d.date.clone(),
+            model: d.model.clone(),
+            ..Default::default()
+        });
+        entry.input_tokens += d.input_tokens;
+        entry.output_tokens += d.output_tokens;
+        entry.cache_read_input_tokens += d.cache_read_input_tokens;
+        entry.cache_creation_input_tokens += d.cache_creation_input_tokens;
+        entry.billable_input_tokens += d.billable_input_tokens;
+        entry.billable_output_tokens += d.billable_output_tokens;
+        entry.message_count += d.message_count;
     }
+    let mut daily: Vec<DailyActivity> = by_key.into_values().collect();
+    daily.sort_by(|a, b| b.date.cmp(&a.date));
+    for activity in &mut daily {
+        activity.cost = calculate_cost(activity.input_tokens, activity.output_tokens, activity.cache_read_input_tokens, activity.cache_creation_input_tokens, activity.model.as_deref().unwrap_or("claude-sonnet-4-5-20250929"));
+    }
+    daily
 }
 
 /// Claude Code's directory name for a project: every character that is not
@@ -430,6 +457,7 @@ fn add_subagent_usage(info: &mut SessionInfo, session_file: &PathBuf) {
             info.billable_input_tokens += sub.billable_input_tokens;
             info.billable_output_tokens += sub.billable_output_tokens;
             info.message_count += sub.message_count;
+            info.daily.extend(sub.daily);
         }
     }
 }
@@ -450,34 +478,12 @@ fn get_project_stats_internal(project_path: &str) -> Result<ProjectStats, String
         .map_err(|e| format!("Failed to read sessions directory: {}", e))?;
 
     let mut sessions: Vec<SessionInfo> = Vec::new();
-    let mut model_usage: HashMap<String, DailyActivity> = HashMap::new();
 
     for entry in entries.flatten() {
         let path = entry.path();
         if is_jsonl(&path) {
             if let Ok(mut session_info) = parse_session_file(&path) {
                 add_subagent_usage(&mut session_info, &path);
-                let model = session_info.model.clone();
-                let timestamp = session_info.timestamp.clone();
-                
-                if !timestamp.is_empty() {
-                    if let Some(date) = parse_timestamp(&timestamp) {
-                        let key = format!("{}:{}", model.as_deref().unwrap_or("unknown"), date);
-                        let entry = model_usage.entry(key).or_insert_with(|| DailyActivity {
-                            date: date.clone(),
-                            model: model.clone(),
-                            ..Default::default()
-                        });
-                        entry.input_tokens += session_info.input_tokens;
-                        entry.output_tokens += session_info.output_tokens;
-                        entry.cache_read_input_tokens += session_info.cache_read_input_tokens;
-                        entry.cache_creation_input_tokens += session_info.cache_creation_input_tokens;
-                        entry.billable_input_tokens += session_info.billable_input_tokens;
-                        entry.billable_output_tokens += session_info.billable_output_tokens;
-                        entry.message_count += session_info.message_count;
-                    }
-                }
-                
                 sessions.push(session_info);
             }
         }
@@ -499,13 +505,7 @@ fn get_project_stats_internal(project_path: &str) -> Result<ProjectStats, String
     models.sort();
     models.dedup();
 
-    let daily_activity: Vec<DailyActivity> = model_usage.into_values().collect();
-    let mut daily_activity = daily_activity;
-    daily_activity.sort_by(|a, b| b.date.cmp(&a.date));
-
-    for activity in &mut daily_activity {
-        activity.cost = calculate_cost(activity.input_tokens, activity.output_tokens, activity.cache_read_input_tokens, activity.cache_creation_input_tokens, activity.model.as_deref().unwrap_or("claude-sonnet-4-5-20250929"));
-    }
+    let daily_activity = fold_daily(&sessions);
 
     Ok(ProjectStats {
         sessions,
@@ -620,7 +620,6 @@ fn get_all_projects_stats_internal() -> Result<AllProjectsStats, String> {
         };
 
         let mut sessions: Vec<SessionInfo> = Vec::new();
-        let mut model_usage: HashMap<String, DailyActivity> = HashMap::new();
         let mut model_tokens: HashMap<String, u64> = HashMap::new();
 
         for se in session_entries.flatten() {
@@ -629,28 +628,8 @@ fn get_all_projects_stats_internal() -> Result<AllProjectsStats, String> {
                 if let Ok(mut session_info) = parse_session_file(&sp) {
                     add_subagent_usage(&mut session_info, &sp);
                     let model = session_info.model.clone();
-                    let ts = session_info.timestamp.clone();
-
                     let session_tokens = session_info.input_tokens + session_info.output_tokens + session_info.cache_read_input_tokens;
-                    *model_tokens.entry(model.clone().unwrap_or_default()).or_insert(0) += session_tokens;
-
-                    if !ts.is_empty() {
-                        if let Some(date) = parse_timestamp(&ts) {
-                            let key = format!("{}:{}", model.as_deref().unwrap_or("unknown"), date);
-                            let entry = model_usage.entry(key).or_insert_with(|| DailyActivity {
-                                date: date.clone(),
-                                model: model.clone(),
-                                ..Default::default()
-                            });
-                            entry.input_tokens += session_info.input_tokens;
-                            entry.output_tokens += session_info.output_tokens;
-                            entry.cache_read_input_tokens += session_info.cache_read_input_tokens;
-                            entry.cache_creation_input_tokens += session_info.cache_creation_input_tokens;
-                            entry.billable_input_tokens += session_info.billable_input_tokens;
-                            entry.billable_output_tokens += session_info.billable_output_tokens;
-                            entry.message_count += session_info.message_count;
-                        }
-                    }
+                    *model_tokens.entry(model.unwrap_or_default()).or_insert(0) += session_tokens;
 
                     sessions.push(session_info);
                 }
@@ -666,11 +645,7 @@ fn get_all_projects_stats_internal() -> Result<AllProjectsStats, String> {
         let proj_tokens: u64 = sessions.iter().map(|s| s.input_tokens + s.output_tokens + s.cache_read_input_tokens).sum();
         let proj_messages: u64 = sessions.iter().map(|s| s.message_count).sum();
 
-        let mut daily_activity: Vec<DailyActivity> = model_usage.into_values().collect();
-        daily_activity.sort_by(|a, b| b.date.cmp(&a.date));
-        for activity in &mut daily_activity {
-            activity.cost = calculate_cost(activity.input_tokens, activity.output_tokens, activity.cache_read_input_tokens, activity.cache_creation_input_tokens, activity.model.as_deref().unwrap_or("claude-sonnet-4-5-20250929"));
-        }
+        let daily_activity = fold_daily(&sessions);
 
         let proj_cost: f64 = daily_activity.iter().map(|a| a.cost).sum();
         let last_activity = sessions.first().map(|s| s.timestamp.clone()).unwrap_or_default();
@@ -774,9 +749,12 @@ struct CachedSession {
     last_used: u64,
     /// Sums over the deduplicated messages.
     totals: UsageTotals,
-    /// Usage keyed by message id (dedup: a resent id overwrites, never
-    /// double-counts). `None` once dropped; then the entry cannot resume.
-    usage_by_msg: Option<HashMap<String, UsageData>>,
+    /// Usage keyed by message id, with the day bucket it was added to (dedup:
+    /// a resent id overwrites, never double-counts). `None` once dropped;
+    /// then the entry cannot resume.
+    usage_by_msg: Option<HashMap<String, (UsageData, Option<DayKey>)>>,
+    /// Sums per (local day, model) of each message's own timestamp.
+    daily: HashMap<DayKey, UsageTotals>,
     session_id: String,
     model: Option<String>,
     timestamp: Option<String>,
@@ -785,6 +763,8 @@ struct CachedSession {
     /// Model id of that last assistant message.
     last_model: Option<String>,
 }
+
+type DayKey = (String, Option<String>);
 
 impl CachedSession {
     fn fresh() -> Self {
@@ -883,6 +863,23 @@ fn build_session_info(path: &PathBuf, c: &CachedSession) -> SessionInfo {
         last_cache_creation_tokens: last_cache_creation,
         last_cost,
         last_model: c.last_model.clone(),
+        daily: c
+            .daily
+            .iter()
+            .filter(|(_, t)| t.messages > 0)
+            .map(|((date, model), t)| DailyActivity {
+                date: date.clone(),
+                model: model.clone(),
+                input_tokens: t.input,
+                output_tokens: t.output,
+                cache_read_input_tokens: t.cache_read,
+                cache_creation_input_tokens: t.cache_creation,
+                billable_input_tokens: t.input + t.cache_creation,
+                billable_output_tokens: t.output,
+                message_count: t.messages,
+                cost: 0.0,
+            })
+            .collect(),
     }
 }
 
@@ -913,7 +910,7 @@ fn merge_session_lines<R: BufRead>(reader: &mut R, state: &mut CachedSession) ->
                 state.session_id = msg.session_id.or(msg.session_id_snake).unwrap_or_default();
             }
             if state.timestamp.is_none() {
-                state.timestamp = msg.timestamp;
+                state.timestamp = msg.timestamp.clone();
             }
             if let Some(message) = msg.message {
                 if state.model.is_none() {
@@ -937,9 +934,24 @@ fn merge_session_lines<R: BufRead>(reader: &mut R, state: &mut CachedSession) ->
                 }
                 if let (Some(id), Some(u)) = (message.id, message.usage) {
                     let map = state.usage_by_msg.get_or_insert_with(HashMap::new);
+                    let day = msg.timestamp.as_deref().and_then(local_day).map(|d| {
+                        // Synthetic entries ("<synthetic>") are not a billable model.
+                        (d, message.model.clone().filter(|m| !m.starts_with('<')))
+                    });
                     state.totals.add(&u);
-                    match map.insert(id, u) {
-                        Some(prev) => state.totals.sub(&prev),
+                    if let Some(ref k) = day {
+                        let t = state.daily.entry(k.clone()).or_default();
+                        t.add(&u);
+                        t.messages += 1;
+                    }
+                    match map.insert(id, (u, day)) {
+                        Some((prev, prev_day)) => {
+                            state.totals.sub(&prev);
+                            if let Some(t) = prev_day.and_then(|k| state.daily.get_mut(&k)) {
+                                t.sub(&prev);
+                                t.messages -= 1;
+                            }
+                        }
                         None => state.totals.messages += 1,
                     }
                 }
@@ -1104,6 +1116,46 @@ mod tests {
         assert_eq!(info.message_count, 2);
         assert_eq!(info.context_tokens, 110);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// One assistant line at the given local time, as a UTC timestamp.
+    fn line_at(id: &str, y: i32, mo: u32, d: u32, h: u32, out: u64) -> String {
+        use chrono::TimeZone;
+        let ts = chrono::Local.with_ymd_and_hms(y, mo, d, h, 30, 0).unwrap().to_utc().to_rfc3339();
+        format!(r#"{{"type":"assistant","timestamp":"{}","message":{{"id":"{}","model":"claude-opus-4-6","usage":{{"input_tokens":1,"output_tokens":{}}}}}}}"#, ts, id, out) + "\n"
+    }
+
+    fn session_from(lines: &str) -> SessionInfo {
+        let mut state = CachedSession::fresh();
+        merge_session_lines(&mut Cursor::new(lines.as_bytes()), &mut state);
+        build_session_info(&PathBuf::from("x.jsonl"), &state)
+    }
+
+    #[test]
+    fn session_crossing_local_midnight_splits_across_days() {
+        let s = session_from(&(line_at("m1", 2026, 10, 14, 23, 5) + &line_at("m2", 2026, 10, 15, 0, 7)));
+        let daily = fold_daily(&[s]);
+        assert_eq!(daily.len(), 2);
+        assert_eq!((daily[0].date.as_str(), daily[0].output_tokens, daily[0].message_count), ("2026-10-15", 7, 1));
+        assert_eq!((daily[1].date.as_str(), daily[1].output_tokens, daily[1].message_count), ("2026-10-14", 5, 1));
+    }
+
+    #[test]
+    fn clear_does_not_reset_todays_usage() {
+        // Session begun yesterday, used today, then /clear starts a new file.
+        let before = session_from(&(line_at("m1", 2026, 10, 14, 22, 5) + &line_at("m2", 2026, 10, 15, 9, 7)));
+        let after = session_from(&line_at("m3", 2026, 10, 15, 11, 11));
+        let daily = fold_daily(&[before, after]);
+        let today = daily.iter().find(|d| d.date == "2026-10-15").unwrap();
+        assert_eq!((today.output_tokens, today.message_count), (18, 2));
+    }
+
+    #[test]
+    fn resent_message_id_moves_between_day_buckets() {
+        let s = session_from(&(line_at("m1", 2026, 10, 14, 23, 5) + &line_at("m1", 2026, 10, 15, 0, 9)));
+        let daily = fold_daily(&[s]);
+        assert_eq!(daily.len(), 1);
+        assert_eq!((daily[0].date.as_str(), daily[0].output_tokens, daily[0].message_count), ("2026-10-15", 9, 1));
     }
 
     #[test]

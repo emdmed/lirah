@@ -31,6 +31,7 @@ rustpython-parser = "0.4"
 dirs = "5.0"
 sysinfo = "0.33"
 dunce = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 process-wrap = { version = "10", default-features = false, features = ["std", "process-group", "job-object", "creation-flags"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-window-state = "2"
