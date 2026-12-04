@@ -19,6 +19,7 @@ export function useTokenUsage(projectPath, terminalSessionId, enabled = true) {
   const lastUsageRef = useRef(null);
   const checkIntervalRef = useRef(null);
   const lastStatsAtRef = useRef(0);
+  const statsProjectRef = useRef(null);
 
   const fetchProjectStats = useCallback(async () => {
     if (!projectPath || !enabled) return;
@@ -57,9 +58,11 @@ export function useTokenUsage(projectPath, terminalSessionId, enabled = true) {
     setTokenUsage(null);
   }, [projectPath, terminalSessionId, setTokenUsage]);
 
-  // Fetch full project stats once per project/activation
+  // Fetch full project stats once per project; toggling enabled doesn't
+  // reparse history, refreshProjectStats does.
   useEffect(() => {
-    if (!enabled || !projectPath) return;
+    if (!enabled || !projectPath || statsProjectRef.current === projectPath) return;
+    statsProjectRef.current = projectPath;
     fetchProjectStats();
   }, [projectPath, enabled, fetchProjectStats]);
 

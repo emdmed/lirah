@@ -24,6 +24,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use super::transcript::is_jsonl;
 
@@ -33,7 +34,7 @@ const MAX_ITEMS: usize = 400;
 /// Used only when a session has no usage record to scale against.
 const CHARS_PER_TOKEN: f64 = 3.5;
 
-#[derive(Serialize, Default)]
+#[derive(Serialize, Default, Clone)]
 pub struct ContextBreakdown {
     pub session_file: String,
     /// "request": rebuilt from the logged API request.
@@ -55,14 +56,14 @@ pub struct ContextBreakdown {
     pub items: Vec<Item>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct GroupTotal {
     pub group: &'static str,
     pub tokens: u64,
     pub count: usize,
 }
 
-#[derive(Serialize, Default)]
+#[derive(Serialize, Default, Clone)]
 pub struct ToolTotal {
     pub name: String,
     pub calls: usize,
@@ -70,7 +71,7 @@ pub struct ToolTotal {
     pub result_tokens: u64,
 }
 
-#[derive(Serialize, Default)]
+#[derive(Serialize, Default, Clone)]
 pub struct FileTotal {
     pub path: String,
     pub read_tokens: u64,
@@ -79,7 +80,7 @@ pub struct FileTotal {
     pub writes: usize,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Item {
     pub group: &'static str,
     pub kind: String,
@@ -118,7 +119,7 @@ impl Raw {
 pub async fn get_context_breakdown(session_file: String) -> Result<ContextBreakdown, String> {
     crate::ipc::blocking("get_context_breakdown", move || {
         let path = checked_session_path(&session_file)?;
-        breakdown(&path)
+        cached_breakdown(&path)
     })
     .await
 }
@@ -228,6 +229,23 @@ fn context_tokens(u: &Value) -> u64 {
         .iter()
         .map(|k| u.get(*k).and_then(Value::as_u64).unwrap_or(0))
         .sum()
+}
+
+/// Last breakdown per session file with the file length it was built from.
+/// shortcut: grows by one entry per session file opened; prune if that ever matters.
+static BREAKDOWN_CACHE: Mutex<Option<HashMap<PathBuf, (u64, ContextBreakdown)>>> = Mutex::new(None);
+
+/// `breakdown`, reparsed only when the session file's length changed.
+fn cached_breakdown(path: &Path) -> Result<ContextBreakdown, String> {
+    let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    if let Some((l, b)) = BREAKDOWN_CACHE.lock().unwrap().as_ref().and_then(|c| c.get(path)) {
+        if *l == len {
+            return Ok(b.clone());
+        }
+    }
+    let b = breakdown(path)?;
+    BREAKDOWN_CACHE.lock().unwrap().get_or_insert_with(HashMap::new).insert(path.to_path_buf(), (len, b.clone()));
+    Ok(b)
 }
 
 pub fn breakdown(path: &Path) -> Result<ContextBreakdown, String> {
@@ -837,6 +855,19 @@ mod tests {
         assert!(sum.abs_diff(200) <= b.items.len() as u64, "groups add up to the reported total");
         assert!(b.groups.iter().any(|g| g.group == "tools"));
         assert!(b.groups.iter().any(|g| g.group == "prompts"));
+    }
+
+    #[test]
+    fn cached_breakdown_reparses_only_when_length_changes() {
+        let user = |t: &str| serde_json::json!({"type":"user","message":{"role":"user","content":t}});
+        let f = write_session(&[user("aaaa")]);
+        let first = cached_breakdown(f.path()).unwrap();
+        // Same length, unparseable content: the cached value comes back.
+        let len = std::fs::metadata(f.path()).unwrap().len() as usize;
+        std::fs::write(f.path(), "x".repeat(len)).unwrap();
+        assert_eq!(cached_breakdown(f.path()).unwrap().message_count, first.message_count);
+        std::fs::write(f.path(), format!("{}\n{}\n", user("aaaa"), user("bbbb"))).unwrap();
+        assert_eq!(cached_breakdown(f.path()).unwrap().message_count, first.message_count + 1);
     }
 
     #[test]
