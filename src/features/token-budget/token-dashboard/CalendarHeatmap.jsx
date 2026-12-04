@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
 import { eachDayOfInterval, startOfWeek, format, getDay, subYears } from 'date-fns';
+import { WEEK_STARTS_ON } from '../timeRanges';
 
-const DAYS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
+const DAYS = ['Mon', '', 'Wed', '', 'Fri', '', ''];
+
+// Row of a day in a week column, 0 = first weekday.
+const rowOf = (date) => (getDay(date) - WEEK_STARTS_ON + 7) % 7;
 
 function getIntensityLevel(tokens, max) {
   if (!tokens || tokens === 0) return 0;
@@ -32,7 +36,7 @@ export function CalendarHeatmap({ sessions, onDayClick, colors }) {
   const { weeks, months, maxTokens } = useMemo(() => {
     const now = new Date();
     const yearAgo = subYears(now, 1);
-    const start = startOfWeek(yearAgo, { weekStartsOn: 0 });
+    const start = startOfWeek(yearAgo, { weekStartsOn: WEEK_STARTS_ON });
     const days = eachDayOfInterval({ start, end: now });
 
     const dayMap = {};
@@ -50,8 +54,7 @@ export function CalendarHeatmap({ sessions, onDayClick, colors }) {
     const weeks = [];
     let currentWeek = [];
     days.forEach((day) => {
-      const dayOfWeek = getDay(day);
-      if (dayOfWeek === 0 && currentWeek.length > 0) {
+      if (rowOf(day) === 0 && currentWeek.length > 0) {
         weeks.push(currentWeek);
         currentWeek = [];
       }
@@ -108,7 +111,7 @@ export function CalendarHeatmap({ sessions, onDayClick, colors }) {
           {weeks.map((week, wi) => (
             <div key={wi} className="flex flex-col" style={{ gap }}>
               {Array.from({ length: 7 }, (_, di) => {
-                const day = week.find(d => getDay(d.date) === di);
+                const day = week.find(d => rowOf(d.date) === di);
                 if (!day) return <div key={di} style={{ width: cellSize, height: cellSize }} />;
 
                 const level = getIntensityLevel(day.tokens, maxTokens);

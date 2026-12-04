@@ -1,9 +1,12 @@
-import { format, startOfDay, startOfWeek, startOfMonth } from 'date-fns';
+import { format, parseISO, startOfWeek, startOfMonth } from 'date-fns';
+
+// Weeks start on Monday everywhere (budget limits, charts, heatmap).
+export const WEEK_STARTS_ON = 1;
 
 export function groupByDay(data) {
   const grouped = {};
   data.forEach(item => {
-    const dateKey = format(startOfDay(new Date(item.date)), 'yyyy-MM-dd');
+    const dateKey = format(parseISO(item.date), 'yyyy-MM-dd');
     if (!grouped[dateKey]) {
       grouped[dateKey] = { date: dateKey, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
     }
@@ -19,8 +22,7 @@ export function groupByDay(data) {
 export function groupByWeek(data) {
   const grouped = {};
   data.forEach(item => {
-    const date = new Date(item.date);
-    const weekStart = startOfWeek(date, { weekStartsOn: 0 });
+    const weekStart = startOfWeek(parseISO(item.date), { weekStartsOn: WEEK_STARTS_ON });
     const weekKey = format(weekStart, 'yyyy-MM-dd');
     if (!grouped[weekKey]) {
       grouped[weekKey] = { date: weekKey, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
@@ -37,8 +39,7 @@ export function groupByWeek(data) {
 export function groupByMonth(data) {
   const grouped = {};
   data.forEach(item => {
-    const date = new Date(item.date);
-    const monthKey = format(startOfMonth(date), 'yyyy-MM');
+    const monthKey = format(startOfMonth(parseISO(item.date)), 'yyyy-MM');
     if (!grouped[monthKey]) {
       grouped[monthKey] = { date: monthKey, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
     }

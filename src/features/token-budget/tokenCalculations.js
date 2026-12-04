@@ -1,4 +1,6 @@
+import { startOfWeek } from 'date-fns';
 import { calculateCost } from '../../config/pricing';
+import { WEEK_STARTS_ON } from './timeRanges';
 
 export function getStartOfDay() {
   const now = new Date();
@@ -6,10 +8,7 @@ export function getStartOfDay() {
 }
 
 export function getStartOfWeek() {
-  const now = new Date();
-  const day = now.getDay();
-  const diff = now.getDate() - day + (day === 0 ? -6 : 1); // Monday start
-  return new Date(now.getFullYear(), now.getMonth(), diff).getTime();
+  return startOfWeek(new Date(), { weekStartsOn: WEEK_STARTS_ON }).getTime();
 }
 
 export function formatTokenCount(count) {
