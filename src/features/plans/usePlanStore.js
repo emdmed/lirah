@@ -43,7 +43,6 @@ export function usePlanStore({ onLoad } = {}) {
   const stateRef = useRef(plansByRepo);
   stateRef.current = plansByRepo;
   const homeRef = useRef(null);
-  const allRef = useRef(null); // Promise of loadAllPlans()
   const onLoadRef = useRef(onLoad);
   onLoadRef.current = onLoad;
 
@@ -54,11 +53,11 @@ export function usePlanStore({ onLoad } = {}) {
 
   const loadRepo = useCallback(async (repoRoot) => {
     if (!repoRoot || stateRef.current[repoRoot]) return;
-    allRef.current ??= loadAllPlans().catch((e) => {
+    // Read fresh each time: a cache from the first repo's load would miss later edits on disk.
+    const all = await loadAllPlans().catch((e) => {
       console.error('Failed to load plans:', e);
       return new Map();
     });
-    const all = await allRef.current;
     if (stateRef.current[repoRoot]) return;
     const plans = (all.get(repoRoot) ?? []).map(normalizeLoadedPlan);
     stateRef.current = { ...stateRef.current, [repoRoot]: plans };
