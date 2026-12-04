@@ -40,6 +40,128 @@ function computeWordDiff(oldStr, newStr) {
 }
 
 /**
+ * Side-by-side rows ({ oldLines, newLines }) for two versions of a file.
+ */
+export function buildDiffRows(oldContent, newContent, isNewFile, isDeletedFile) {
+  if (isNewFile) {
+    const lines = newContent.split('\n');
+    if (lines.at(-1) === '') lines.pop();
+    return {
+      oldLines: lines.map(() => ({ content: '', type: 'empty', wordDiff: null })),
+      newLines: lines.map((content, i) => ({
+        content,
+        type: 'added',
+        lineNum: i + 1,
+        wordDiff: null
+      })),
+    };
+  }
+
+  if (isDeletedFile) {
+    const lines = oldContent.split('\n');
+    if (lines.at(-1) === '') lines.pop();
+    return {
+      oldLines: lines.map((content, i) => ({
+        content,
+        type: 'removed',
+        lineNum: i + 1,
+        wordDiff: null
+      })),
+      newLines: lines.map(() => ({ content: '', type: 'empty', wordDiff: null })),
+    };
+  }
+
+  // Huge rewrites (lockfiles, minified bundles) can take seconds on the main
+  // thread; past 500ms jsdiff returns undefined and we show it as one replaced block.
+  const changes = diffLines(oldContent, newContent, { timeout: 500 })
+    ?? [{ removed: true, value: oldContent }, { added: true, value: newContent }];
+  const oldLines = [];
+  const newLines = [];
+  let oldLineNum = 1;
+  let newLineNum = 1;
+
+  // Process changes and detect modifications (removed followed by added)
+  let i = 0;
+  while (i < changes.length) {
+    const change = changes[i];
+    const nextChange = changes[i + 1];
+
+    // Check if this is a modification (removed followed by added)
+    if (change.removed && nextChange?.added) {
+      const removedLines = change.value.split('\n');
+      const addedLines = nextChange.value.split('\n');
+
+      if (removedLines[removedLines.length - 1] === '') removedLines.pop();
+      if (addedLines[addedLines.length - 1] === '') addedLines.pop();
+
+      // Pair up lines for word-level diff
+      const maxLen = Math.max(removedLines.length, addedLines.length);
+
+      for (let j = 0; j < maxLen; j++) {
+        const oldLine = removedLines[j];
+        const newLine = addedLines[j];
+
+        if (oldLine !== undefined && newLine !== undefined) {
+          // Modified line - word diff deferred until the row renders
+          const wordDiff = { oldStr: oldLine, newStr: newLine, parts: null };
+          oldLines.push({
+            content: oldLine,
+            type: 'modified-old',
+            lineNum: oldLineNum++,
+            wordDiff
+          });
+          newLines.push({
+            content: newLine,
+            type: 'modified-new',
+            lineNum: newLineNum++,
+            wordDiff
+          });
+        } else if (oldLine !== undefined) {
+          // Only removed
+          oldLines.push({ content: oldLine, type: 'removed', lineNum: oldLineNum++, wordDiff: null });
+          newLines.push({ content: '', type: 'empty', wordDiff: null });
+        } else {
+          // Only added
+          oldLines.push({ content: '', type: 'empty', wordDiff: null });
+          newLines.push({ content: newLine, type: 'added', lineNum: newLineNum++, wordDiff: null });
+        }
+      }
+
+      i += 2; // Skip both changes
+    } else if (change.added) {
+      const lines = change.value.split('\n');
+      if (lines[lines.length - 1] === '') lines.pop();
+
+      lines.forEach((content) => {
+        oldLines.push({ content: '', type: 'empty', wordDiff: null });
+        newLines.push({ content, type: 'added', lineNum: newLineNum++, wordDiff: null });
+      });
+      i++;
+    } else if (change.removed) {
+      const lines = change.value.split('\n');
+      if (lines[lines.length - 1] === '') lines.pop();
+
+      lines.forEach((content) => {
+        oldLines.push({ content, type: 'removed', lineNum: oldLineNum++, wordDiff: null });
+        newLines.push({ content: '', type: 'empty', wordDiff: null });
+      });
+      i++;
+    } else {
+      const lines = change.value.split('\n');
+      if (lines[lines.length - 1] === '') lines.pop();
+
+      lines.forEach((content) => {
+        oldLines.push({ content, type: 'unchanged', lineNum: oldLineNum++, wordDiff: null });
+        newLines.push({ content, type: 'unchanged', lineNum: newLineNum++, wordDiff: null });
+      });
+      i++;
+    }
+  }
+
+  return { oldLines, newLines };
+}
+
+/**
  * Renders a side-by-side diff view showing old and new file versions
  */
 export function DiffContent({
@@ -68,122 +190,10 @@ export function DiffContent({
   const contentRef = useRef(null);
 
   // Compute the diff with word-level highlighting for modified lines
-  const diffResult = useMemo(() => {
-    if (isNewFile) {
-      const lines = newContent.split('\n');
-      return {
-        oldLines: lines.map(() => ({ content: '', type: 'empty', wordDiff: null })),
-        newLines: lines.map((content, i) => ({
-          content,
-          type: 'added',
-          lineNum: i + 1,
-          wordDiff: null
-        })),
-      };
-    }
-
-    if (isDeletedFile) {
-      const lines = oldContent.split('\n');
-      return {
-        oldLines: lines.map((content, i) => ({
-          content,
-          type: 'removed',
-          lineNum: i + 1,
-          wordDiff: null
-        })),
-        newLines: lines.map(() => ({ content: '', type: 'empty', wordDiff: null })),
-      };
-    }
-
-    // Huge rewrites (lockfiles, minified bundles) can take seconds on the main
-    // thread; past 500ms jsdiff returns undefined and we show it as one replaced block.
-    const changes = diffLines(oldContent, newContent, { timeout: 500 })
-      ?? [{ removed: true, value: oldContent }, { added: true, value: newContent }];
-    const oldLines = [];
-    const newLines = [];
-    let oldLineNum = 1;
-    let newLineNum = 1;
-
-    // Process changes and detect modifications (removed followed by added)
-    let i = 0;
-    while (i < changes.length) {
-      const change = changes[i];
-      const nextChange = changes[i + 1];
-
-      // Check if this is a modification (removed followed by added)
-      if (change.removed && nextChange?.added) {
-        const removedLines = change.value.split('\n');
-        const addedLines = nextChange.value.split('\n');
-
-        if (removedLines[removedLines.length - 1] === '') removedLines.pop();
-        if (addedLines[addedLines.length - 1] === '') addedLines.pop();
-
-        // Pair up lines for word-level diff
-        const maxLen = Math.max(removedLines.length, addedLines.length);
-
-        for (let j = 0; j < maxLen; j++) {
-          const oldLine = removedLines[j];
-          const newLine = addedLines[j];
-
-          if (oldLine !== undefined && newLine !== undefined) {
-            // Modified line - word diff deferred until the row renders
-            const wordDiff = { oldStr: oldLine, newStr: newLine, parts: null };
-            oldLines.push({
-              content: oldLine,
-              type: 'modified-old',
-              lineNum: oldLineNum++,
-              wordDiff
-            });
-            newLines.push({
-              content: newLine,
-              type: 'modified-new',
-              lineNum: newLineNum++,
-              wordDiff
-            });
-          } else if (oldLine !== undefined) {
-            // Only removed
-            oldLines.push({ content: oldLine, type: 'removed', lineNum: oldLineNum++, wordDiff: null });
-            newLines.push({ content: '', type: 'empty', wordDiff: null });
-          } else {
-            // Only added
-            oldLines.push({ content: '', type: 'empty', wordDiff: null });
-            newLines.push({ content: newLine, type: 'added', lineNum: newLineNum++, wordDiff: null });
-          }
-        }
-
-        i += 2; // Skip both changes
-      } else if (change.added) {
-        const lines = change.value.split('\n');
-        if (lines[lines.length - 1] === '') lines.pop();
-
-        lines.forEach((content) => {
-          oldLines.push({ content: '', type: 'empty', wordDiff: null });
-          newLines.push({ content, type: 'added', lineNum: newLineNum++, wordDiff: null });
-        });
-        i++;
-      } else if (change.removed) {
-        const lines = change.value.split('\n');
-        if (lines[lines.length - 1] === '') lines.pop();
-
-        lines.forEach((content) => {
-          oldLines.push({ content, type: 'removed', lineNum: oldLineNum++, wordDiff: null });
-          newLines.push({ content: '', type: 'empty', wordDiff: null });
-        });
-        i++;
-      } else {
-        const lines = change.value.split('\n');
-        if (lines[lines.length - 1] === '') lines.pop();
-
-        lines.forEach((content) => {
-          oldLines.push({ content, type: 'unchanged', lineNum: oldLineNum++, wordDiff: null });
-          newLines.push({ content, type: 'unchanged', lineNum: newLineNum++, wordDiff: null });
-        });
-        i++;
-      }
-    }
-
-    return { oldLines, newLines };
-  }, [oldContent, newContent, isNewFile, isDeletedFile]);
+  const diffResult = useMemo(
+    () => buildDiffRows(oldContent, newContent, isNewFile, isDeletedFile),
+    [oldContent, newContent, isNewFile, isDeletedFile],
+  );
 
   const { oldLines, newLines } = diffResult;
   const maxLines = Math.max(oldLines.length, newLines.length);

@@ -217,6 +217,9 @@ export function GitDiffDialog({
           {diffResult?.is_deleted_file && (
             <span className="ml-2 text-git-deleted">deleted</span>
           )}
+          {diffResult?.old_path && (
+            <span className="ml-2">renamed from {diffResult.old_path}</span>
+          )}
         </div>
 
         {/* File navigation controls */}
@@ -293,6 +296,8 @@ export function GitDiffDialog({
             <p>Failed to load diff</p>
             <p className="text-xs mt-1 text-muted-foreground">{error}</p>
           </div>
+        ) : diffResult?.is_binary ? (
+          <DialogEmpty className="justify-center p-8">Binary file, no text diff.</DialogEmpty>
         ) : diffResult ? (
           <DiffContent
             oldContent={diffResult.old_content}

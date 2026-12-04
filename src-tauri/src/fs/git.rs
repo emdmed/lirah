@@ -24,6 +24,9 @@ pub struct GitDiffResult {
     pub deleted_lines: usize,
     pub is_new_file: bool,
     pub is_deleted_file: bool,
+    pub is_binary: bool,
+    /// Path the file had in the base when it was renamed.
+    pub old_path: Option<String>,
 }
 
 /// Find the git repository root by walking up the directory tree
@@ -397,63 +400,112 @@ fn git_diff_blocking(
         file_path.clone()
     };
 
-    // Get old content from git (the base version)
-    let old = git_output(&repo, &["show", &format!("{}:{}", base, relative_path)])?;
+    let show = |rev: &str, path: &str| git_output(&repo, &["show", &format!("{}:{}", rev, path)]);
+
+    // Old content: the base version, under its old name when it was renamed
+    let mut old_path = None;
+    let mut old = show(&base, &relative_path)?;
+    if old.is_none() {
+        let mut args = vec!["diff", "-M", "--name-status", "-z", base.as_str()];
+        if let Some(head) = &head_ref {
+            args.push(head);
+        }
+        let raw = git_output(&repo, &args)?.unwrap_or_default();
+        if let Some(orig) = rename_source(&raw, &relative_path) {
+            old = show(&base, &orig)?;
+            old_path = old.is_some().then_some(orig);
+        }
+    }
     let is_new_file = old.is_none();
-    let old_content = old.map(|out| String::from_utf8_lossy(&out).to_string()).unwrap_or_default();
+    let old_bytes = old.unwrap_or_default();
 
     // New content: that commit's version, or the file on disk
-    let (new_content, new_exists) = match &head_ref {
-        Some(head) => match git_output(&repo, &["show", &format!("{}:{}", head, relative_path)])? {
-            Some(out) => (String::from_utf8_lossy(&out).to_string(), true),
-            None => (String::new(), false),
+    let (new_bytes, new_exists) = match &head_ref {
+        Some(head) => match show(head, &relative_path)? {
+            Some(out) => (out, true),
+            None => (Vec::new(), false),
         },
         None if file.exists() => (
-            fs::read_to_string(&file).map_err(|e| format!("Failed to read file: {}", e))?,
+            fs::read(&file).map_err(|e| format!("Failed to read file: {}", e))?,
             true,
         ),
-        None => (String::new(), false),
+        None => (Vec::new(), false),
     };
 
     let is_deleted_file = !new_exists && !is_new_file;
+    let is_binary = looks_binary(&old_bytes) || looks_binary(&new_bytes);
+    let text = |b: Vec<u8>| if is_binary { String::new() } else { String::from_utf8_lossy(&b).into_owned() };
 
-    // Count changes using git diff --numstat
-    let mut numstat_args = vec!["diff", base.as_str()];
+    // Count changes using git diff --numstat; a rename is diffed against its old path
+    let mut numstat_args = vec!["diff", "-M", base.as_str()];
     if let Some(head) = &head_ref {
         numstat_args.push(head);
     }
-    numstat_args.extend(["--numstat", "--", relative_path.as_str()]);
+    numstat_args.extend(["--numstat", "-z", "--", relative_path.as_str()]);
+    if let Some(orig) = &old_path {
+        numstat_args.push(orig);
+    }
     let numstat_output = git_output(&repo, &numstat_args)?.unwrap_or_default();
-    let numstat = String::from_utf8_lossy(&numstat_output);
-    let (added_lines, deleted_lines) = numstat
-        .lines()
-        .next()
-        .map(|line| {
-            let parts: Vec<&str> = line.split('\t').collect();
-            if parts.len() >= 2 {
-                let added = parts[0].parse::<usize>().unwrap_or(0);
-                let deleted = parts[1].parse::<usize>().unwrap_or(0);
-                (added, deleted)
-            } else {
-                (0, 0)
-            }
-        })
-        .unwrap_or((0, 0));
+    let (added_lines, deleted_lines) = parse_numstat_z(&numstat_output)
+        .into_iter()
+        .find(|(path, _, _)| *path == relative_path)
+        .map_or((0, 0), |(_, added, deleted)| (added, deleted));
 
     Ok(GitDiffResult {
         file_path,
-        old_content,
-        new_content,
+        old_content: text(old_bytes),
+        new_content: text(new_bytes),
         added_lines,
         deleted_lines,
         is_new_file,
         is_deleted_file,
+        is_binary,
+        old_path,
     })
+}
+
+/// Git's own check: a NUL byte in the first 8000 bytes means binary.
+fn looks_binary(bytes: &[u8]) -> bool {
+    bytes[..bytes.len().min(8000)].contains(&0)
+}
+
+/// Old path of `path` in `git diff -M --name-status -z` output, if it was renamed.
+fn rename_source(raw: &[u8], path: &str) -> Option<String> {
+    let text = String::from_utf8_lossy(raw);
+    let mut records = text.split('\0');
+    while let Some(status) = records.next() {
+        if status.starts_with('R') || status.starts_with('C') {
+            let (from, to) = (records.next()?, records.next()?);
+            if status.starts_with('R') && to == path {
+                return Some(from.to_string());
+            }
+        } else {
+            records.next();
+        }
+    }
+    None
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rename_source_finds_old_path() {
+        let raw = b"M\0a.rs\0R087\0old/x.rs\0new/x.rs\0C100\0b.rs\0c.rs\0";
+        assert_eq!(rename_source(raw, "new/x.rs").as_deref(), Some("old/x.rs"));
+        assert_eq!(rename_source(raw, "c.rs"), None);
+        assert_eq!(rename_source(raw, "a.rs"), None);
+    }
+
+    #[test]
+    fn looks_binary_checks_first_8000_bytes() {
+        assert!(looks_binary(b"PNG\0data"));
+        assert!(!looks_binary(b"plain text\n"));
+        let mut late = vec![b'a'; 8000];
+        late.push(0);
+        assert!(!looks_binary(&late));
+    }
 
     #[test]
     fn porcelain_v2_collects_deleted_and_untracked() {
