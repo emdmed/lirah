@@ -42,6 +42,14 @@ pub fn lirah_dir() -> Option<PathBuf> {
     home_dir().map(|h| h.join(".lirah"))
 }
 
+/// Claude Code's config folder: $CLAUDE_CONFIG_DIR, else ~/.claude.
+pub fn claude_dir() -> Option<PathBuf> {
+    std::env::var_os("CLAUDE_CONFIG_DIR")
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| home_dir().map(|h| h.join(".claude")))
+}
+
 /// The user's configured shell, falling back to bash.
 #[cfg(unix)]
 pub fn user_shell() -> String {

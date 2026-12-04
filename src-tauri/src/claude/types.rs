@@ -19,23 +19,3 @@ pub struct SubagentInfo {
     pub last_activity: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ClaudeSessionEntry {
-    pub session_id: String,
-    pub full_path: String,
-    pub first_prompt: String,
-    pub summary: String,
-    pub message_count: i32,
-    pub created: String,
-    pub modified: String,
-    pub git_branch: Option<String>,
-    pub project_path: String,
-    pub is_sidechain: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ClaudeSessionsPage {
-    pub sessions: Vec<ClaudeSessionEntry>,
-    pub total: usize,
-    pub has_more: bool,
-}

@@ -137,10 +137,10 @@ pub async fn read_transcript(session_file: String, offset: u64) -> Result<(Vec<V
     .await
 }
 
-/// Only Claude transcripts under ~/.claude/projects may be read.
+/// Only Claude transcripts under <claude_dir>/projects may be read.
 fn checked_session_path(session_file: &str) -> Result<PathBuf, String> {
-    let home = crate::util::home_dir().ok_or("Could not get home directory")?;
-    let root = crate::paths::canonical(&home.join(".claude").join("projects")).map_err(|e| e.to_string())?;
+    let claude = crate::util::claude_dir().ok_or("Could not get home directory")?;
+    let root = crate::paths::canonical(&claude.join("projects")).map_err(|e| e.to_string())?;
     let path = crate::paths::canonical(Path::new(session_file)).map_err(|e| format!("{}: {}", session_file, e))?;
     if !path.starts_with(&root) || !is_jsonl(&path) {
         return Err("Not a Claude session transcript".into());

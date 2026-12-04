@@ -158,13 +158,7 @@ pub fn claude_project_dir_name(project_path: &str) -> String {
 }
 
 fn claude_sessions_dir(project_path: &str) -> Option<PathBuf> {
-    let home = crate::util::home_dir()?;
-    Some(
-        PathBuf::from(home)
-            .join(".claude")
-            .join("projects")
-            .join(claude_project_dir_name(project_path)),
-    )
+    Some(crate::util::claude_dir()?.join("projects").join(claude_project_dir_name(project_path)))
 }
 
 /// Session currently open in a running `claude` process, as recorded by
@@ -300,8 +294,7 @@ fn proc_start_time(stat: &str) -> Option<&str> {
 
 /// Find the Claude session of a `claude` process running under the given PTY.
 fn live_session_for_pty(pty_pid: u32) -> Option<LiveClaudeSession> {
-    let home = crate::util::home_dir()?;
-    let registry = PathBuf::from(home).join(".claude").join("sessions");
+    let registry = crate::util::claude_dir()?.join("sessions");
     descendant_pids(pty_pid).into_iter().find_map(|pid| session_of_pid(pid, &registry))
 }
 
@@ -543,8 +536,7 @@ pub async fn get_all_projects_stats() -> Result<AllProjectsStats, String> {
 }
 
 fn get_all_projects_stats_internal() -> Result<AllProjectsStats, String> {
-    let home = crate::util::home_dir().ok_or("Could not get home directory")?;
-    let projects_dir = PathBuf::from(&home).join(".claude").join("projects");
+    let projects_dir = crate::util::claude_dir().ok_or("Could not get home directory")?.join("projects");
 
     if !projects_dir.exists() {
         return Ok(AllProjectsStats {

@@ -199,7 +199,6 @@ pub fn run(initial_path: Option<String>) {
             pty::commands::start_commit_watcher,
             pty::commands::stop_commit_watcher,
             // Claude sessions and tokens
-            claude::commands::get_active_claude_session,
             claude::commands::get_project_subagents,
             claude::commands::watch_project_subagents,
             claude::commands::stop_project_subagents_watcher,
