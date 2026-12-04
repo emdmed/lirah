@@ -2,9 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 // git runs through invoke('run_git_command', { repoPath, args }); answer by command.
 const calls = [];
+// A test can answer first (anything but undefined) with its own git state.
+let answer = () => undefined;
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn(async (_cmd, { args }) => {
+  invoke: vi.fn(async (_cmd, { args, repoPath }) => {
     calls.push(args);
+    const own = answer(args, repoPath);
+    if (own !== undefined) return own;
     if (args[0] === 'log' && args.includes('--format=%H')) return 'sha2\nsha1\n';
     if (args[0] === 'rev-parse') return 'base0\n';
     if (args[0] === 'log' && args.includes('--format=%ct')) return '1700000000\n';
@@ -12,7 +16,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   }),
 }));
 
-const { adoptedFacts, captureBaseShas, chunkCommits, planReviewRanges, strayCommits, withFixCommits } = await import('./planGitOps');
+const { adoptedFacts, captureBaseShas, chunkCommits, commitChunk, planReviewRanges, rollbackChunk, strayCommits, withFixCommits } = await import('./planGitOps');
 const { noGitConfig } = await import('./planModel');
 
 const plan = { id: 'p1', repoRoot: '/r', chunks: [] };
@@ -70,5 +74,42 @@ describe('withFixCommits', () => {
   it('is null with no pending fix or nothing new', () => {
     expect(withFixCommits({}, { '/r': ['f1'] })).toBeNull();
     expect(withFixCommits({ fixes: [{ commits: { '/r': ['f1'] } }, { commits: {} }] }, { '/r': ['f1'] })).toBeNull();
+  });
+});
+
+describe('plans run in place on a branch', () => {
+  const git = (roots) => ({ worktrees: false, branch: 'plan/x', repos: roots.map((root) => ({ root, base: '', workPath: root, prepared: true })) });
+
+  it('refuse to commit a chunk on another branch, before touching anything', async () => {
+    calls.length = 0;
+    answer = (args) => (args.join(' ') === 'rev-parse --abbrev-ref HEAD' ? 'main\n' : undefined);
+    await expect(commitChunk({ ...plan, git: git(['/r']) }, { id: 'c1' })).rejects.toThrow("r is on main, not the plan's branch plan/x");
+    await expect(captureBaseShas(git(['/r']))).rejects.toThrow('plan/x');
+    expect(calls.every((a) => a[0] === 'rev-parse')).toBe(true);
+    answer = () => undefined;
+  });
+
+  it('skip repos a failed rollback already reverted when it is retried', async () => {
+    const reverts = [];
+    const done = new Set();
+    answer = (args, repo) => {
+      const cmd = args.join(' ');
+      if (cmd === 'rev-parse --abbrev-ref HEAD') return 'plan/x\n';
+      if (args[0] === 'revert' && args[1] === '--no-edit') {
+        reverts.push(repo);
+        if (repo === '/b') throw new Error('conflict');
+        done.add(repo);
+        return '';
+      }
+      if (args[0] === 'log' && args.some((a) => a.startsWith('--grep=This reverts'))) return done.has(repo) ? 'rev1\n' : '';
+      if (args[0] === 'rev-list') return 'rev1\n';
+      return '';
+    };
+    const p = { ...plan, git: git(['/a', '/b']) };
+    const chunk = { id: 'c1', commitsByRepo: { '/a': ['a1'], '/b': ['b1'] } };
+    await expect(rollbackChunk(p, chunk)).rejects.toThrow('already reverted in a');
+    await expect(rollbackChunk(p, chunk)).rejects.toThrow('already reverted in a');
+    expect(reverts).toEqual(['/a', '/b', '/b']);
+    answer = () => undefined;
   });
 });

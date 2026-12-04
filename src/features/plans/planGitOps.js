@@ -3,7 +3,7 @@
 // commit ranges a review diffs. Setup and teardown stay in planGit.js. These
 // only talk to git; the callers keep the plan state.
 import { errorMessage } from '../../lib/errorMessage';
-import { git, gitLines } from '../../lib/git';
+import { currentBranch, git, gitLines } from '../../lib/git';
 import { basename } from '../../utils/pathUtils';
 import { chunkBases, chunkCommitsByRepo, planGit, workPath } from './planGit';
 import { CHUNK_STATUS } from './planModel';
@@ -143,9 +143,19 @@ export async function commitDecisions(plan, commitsByRepo) {
   return { decisions, buildsOn };
 }
 
-/** Each repo's HEAD in the plan's git settings `cfg`, before a chunk starts. Throws for a repo with no commits. */
+// A plan run in place on its branch must still be on it: the user may have switched away.
+async function assertOnBranch(cfg, repo) {
+  if (!cfg.branch || cfg.worktrees) return;
+  const at = await currentBranch(workPath(repo)).catch(() => '');
+  if (at !== cfg.branch) {
+    throw new Error(`${basename(repo.root)} is on ${at || 'an unknown branch'}, not the plan's branch ${cfg.branch}; switch back first`);
+  }
+}
+
+/** Each repo's HEAD in the plan's git settings `cfg`, before a chunk starts. Throws for a repo with no commits or off the plan's branch. */
 export async function captureBaseShas(cfg) {
   const baseShas = {};
+  for (const repo of cfg.repos) await assertOnBranch(cfg, repo);
   for (const repo of cfg.repos) {
     const sha = (await git(workPath(repo), ['rev-parse', 'HEAD']).catch(() => '')).trim();
     if (!sha) throw new Error(`${basename(repo.root)} has no commits yet`);
@@ -170,7 +180,9 @@ export async function uncommittedFiles(plan) {
 
 /** Commit everything in each repo with changes as this chunk. */
 export async function commitChunk(plan, chunk) {
-  for (const repo of planGit(plan).repos) {
+  const cfg = planGit(plan);
+  for (const repo of cfg.repos) await assertOnBranch(cfg, repo);
+  for (const repo of cfg.repos) {
     const path = workPath(repo);
     if (!(await git(path, ['status', '--porcelain'])).trim()) continue;
     await git(path, ['add', '-A']);
@@ -180,16 +192,29 @@ export async function commitChunk(plan, chunk) {
 
 /**
  * git revert the chunk's commits in each repo, newest first. A failed revert is
- * aborted and reported with the repos already reverted. Returns the revert shas.
+ * aborted and reported with the repos already reverted; a retry finds their
+ * revert commits and skips them. Returns the revert shas.
  */
 export async function rollbackChunk(plan, chunk) {
+  const cfg = planGit(plan);
   const byRepo = chunkCommitsByRepo(plan, chunk);
+  const repos = cfg.repos.filter((r) => byRepo[r.root]?.length);
+  for (const repo of repos) await assertOnBranch(cfg, repo);
   const revertShas = [];
   const reverted = [];
-  for (const repo of planGit(plan).repos) {
+  for (const repo of repos) {
     const commits = byRepo[repo.root];
-    if (!commits?.length) continue;
     const path = workPath(repo);
+    // A repo's revert is all or nothing (a failure is aborted), so every commit reverted means a past try did it.
+    const done = await gitLines(path, [
+      'log', `${commits.at(-1)}..HEAD`, '--format=%H', '--fixed-strings',
+      ...commits.map((sha) => `--grep=This reverts commit ${sha}`),
+    ]);
+    if (done.length >= commits.length) {
+      revertShas.push(...done);
+      reverted.push(basename(repo.root));
+      continue;
+    }
     const before = (await git(path, ['rev-parse', 'HEAD'])).trim();
     try {
       await git(path, ['revert', '--no-edit', ...[...commits].reverse()]);
