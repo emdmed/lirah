@@ -51,9 +51,10 @@ pub fn spawn_pty(rows: u16, cols: u16, sandbox: bool, sandbox_no_net: bool, proj
 
 /// Home paths bound read-only inside the sandbox (relative to $HOME), so a
 /// sandboxed agent can't plant keys, shell startup code or autostart entries.
+/// Directories end in `/` (see `create_protected_placeholders`).
 const PROTECTED_PATHS: &[&str] = &[
-    ".ssh",
-    ".gnupg",
+    ".ssh/",
+    ".gnupg/",
     ".bashrc",
     ".bash_profile",
     ".profile",
@@ -61,25 +62,62 @@ const PROTECTED_PATHS: &[&str] = &[
     ".zprofile",
     ".pam_environment",
     ".gitconfig",
-    ".config/git",
-    ".config/autostart",
-    ".config/systemd/user",
-    ".config/environment.d",
-    ".local/bin",
+    ".config/git/",
+    ".config/autostart/",
+    ".config/systemd/user/",
+    ".config/environment.d/",
+    ".local/bin/",
     // The `lirah` CLI, which unsandboxed tabs run too
-    ".lirah/bin",
+    ".lirah/bin/",
+    // Hooks, plugins and context that unsandboxed Lirah or Claude Code run or read
+    ".lirah/compaction/",
+    ".lirah/claude-plugin/",
+    ".lirah/claude-plugin-dev/",
+    ".lirah/prompt-context/",
+    ".lirah/settings.json",
+    ".claude/settings.json",
     // Shell configs
-    ".config/fish",
-    ".config/nushell",
+    ".config/fish/",
+    ".config/nushell/",
     // Desktop environment startup scripts
-    ".config/plasma-workspace/env",
-    ".config/hypr",
+    ".config/plasma-workspace/env/",
+    ".config/hypr/",
     ".xinitrc",
     ".xprofile",
     // File handler and .desktop registration
     ".config/mimeapps.list",
-    ".local/share/applications",
+    ".local/share/applications/",
 ];
+
+/// Protected files that get no placeholder when missing: an empty one changes
+/// what runs (.bash_profile hides .profile, an empty .xinitrc starts no session).
+/// shortcut: a sandbox can still create these two; upgrade if that matters.
+const NO_PLACEHOLDER: &[&str] = &[".bash_profile", ".xinitrc"];
+
+/// Create the missing protected paths (empty dirs, `{}` for JSON, empty files)
+/// so `sandbox_spec` binds them read-only; else the sandbox could create them.
+#[cfg(target_os = "linux")]
+fn create_protected_placeholders(home: &str) {
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+    let mkdir = |p: &std::path::Path| std::fs::DirBuilder::new().recursive(true).mode(0o700).create(p);
+    for subpath in PROTECTED_PATHS {
+        let full = std::path::Path::new(home).join(subpath.trim_end_matches('/'));
+        if NO_PLACEHOLDER.contains(subpath) || full.symlink_metadata().is_ok() {
+            continue;
+        }
+        let _ = if subpath.ends_with('/') {
+            mkdir(&full)
+        } else {
+            full.parent().map_or(Ok(()), mkdir).and_then(|_| {
+                let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&full)?;
+                if subpath.ends_with(".json") {
+                    std::io::Write::write_all(&mut f, b"{}")?;
+                }
+                Ok(())
+            })
+        };
+    }
+}
 
 /// Env vars re-exported into the sandbox after `--clearenv` (when set).
 const PASSTHROUGH_VARS: &[&str] = &[
@@ -104,7 +142,8 @@ pub struct SandboxSpec {
     pub ro_root: bool,
     /// Writable binds, in order: home, then the project dir (if it exists).
     pub writable: Vec<String>,
-    /// Absolute paths under home re-bound read-only (only ones that exist).
+    /// Absolute paths under home re-bound read-only (only ones that exist;
+    /// spawning creates placeholders for missing ones first).
     pub protected: Vec<String>,
     /// /tmp is a private tmpfs.
     pub tmp_private: bool,
@@ -124,7 +163,7 @@ pub fn sandbox_spec(home: Option<&str>, project_dir: Option<&str>, no_net: bool)
     if let Some(home) = home {
         writable.push(home.to_string());
         for subpath in PROTECTED_PATHS {
-            let full = format!("{}/{}", home, subpath);
+            let full = format!("{}/{}", home, subpath.trim_end_matches('/'));
             if std::path::Path::new(&full).exists() {
                 protected.push(full);
             }
@@ -244,6 +283,9 @@ fn spawn_pty_here(rows: u16, cols: u16, sandbox: bool, sandbox_no_net: bool, pro
     // Create command: wrap in bwrap sandbox on Unix if requested
     #[cfg(target_os = "linux")]
     let mut cmd = if sandbox {
+        if let Some(home) = crate::util::home_dir_string() {
+            create_protected_placeholders(&home);
+        }
         let spec = sandbox_spec(crate::util::home_dir_string().as_deref(), project_dir.as_deref(), sandbox_no_net);
         let mut c = CommandBuilder::new("/usr/bin/bwrap");
         c.args(bwrap_args(&spec, &env));
@@ -392,4 +434,36 @@ profile bwrap /usr/bin/bwrap flags=(unconfined) {
     });
 }
 
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
 
+    #[test]
+    fn lirah_and_claude_config_paths_are_protected() {
+        for p in [".lirah/compaction/", ".lirah/claude-plugin/", ".lirah/claude-plugin-dev/",
+                  ".lirah/prompt-context/", ".lirah/settings.json", ".claude/settings.json"] {
+            assert!(PROTECTED_PATHS.contains(&p), "{p} not protected");
+        }
+    }
+
+    #[test]
+    fn missing_protected_paths_get_placeholders() {
+        let home = std::env::temp_dir().join(format!("lirah-sandbox-home-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        let home_s = home.to_str().unwrap();
+        create_protected_placeholders(home_s);
+
+        assert!(home.join(".lirah/compaction").is_dir());
+        assert!(home.join(".ssh").is_dir());
+        assert_eq!(std::fs::read_to_string(home.join(".claude/settings.json")).unwrap(), "{}");
+        assert_eq!(std::fs::read_to_string(home.join(".bashrc")).unwrap(), "");
+        assert!(!home.join(".bash_profile").exists());
+
+        let protected = sandbox_spec(Some(home_s), None, false).protected;
+        assert!(protected.contains(&format!("{home_s}/.lirah/settings.json")));
+        assert!(protected.contains(&format!("{home_s}/.lirah/claude-plugin")));
+        assert_eq!(protected.len(), PROTECTED_PATHS.len() - NO_PLACEHOLDER.len());
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+}
