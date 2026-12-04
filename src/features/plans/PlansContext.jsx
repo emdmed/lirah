@@ -449,7 +449,9 @@ export function PlansProvider({ children }) {
   }, []);
 
   const implementChunk = useCallback(async (repoRoot, planId, chunkId, tabId, { autopilot = false } = {}) => {
-    if (!findChunk(repoRoot, planId, chunkId).chunk) throw new Error('Chunk not found');
+    const found = findChunk(repoRoot, planId, chunkId);
+    if (!found.chunk) throw new Error('Chunk not found');
+    if (found.plan.split === SPLIT_STATUS.RUNNING) throw new Error('Wait for the split');
     const cfg = await ensureGit(repoRoot, planId);
     const { plan, chunk } = findChunk(repoRoot, planId, chunkId);
     if (cfg.removedAt) throw new Error('The plan\'s worktrees were removed');

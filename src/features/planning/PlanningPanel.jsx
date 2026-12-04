@@ -230,6 +230,7 @@ export function PlanningPanel({ tabId, tabName, projectPath, selectedFiles, addF
     updatePlan(repoRoot, plan.id, { draft: false });
     await writeMeta(folder, { repo: repoRoot, settled: true });
     setPlanningMode(tabId, false);
+    setFolder(null);
     requestPlanFocus(plan.id);
     toast.success(`${plan.title || title} is in the plans pane, pending`);
   });

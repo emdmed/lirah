@@ -7,7 +7,7 @@ import { PanelButton } from '../../components/instrument/PanelButton';
 import { Span } from '../../components/instrument/Span';
 import { Field, Prose } from './parts';
 import { FrameHints } from '../../components/instrument/FrameHints';
-import { AUTOPILOT_STATUS, CHUNK_STATE, CHUNK_STATUS, canMoveChunk, effectiveChunkState, isAutopilotLive, nextChunkId } from './planModel';
+import { AUTOPILOT_STATUS, CHUNK_STATE, CHUNK_STATUS, canMoveChunk, effectiveChunkState, isAutopilotLive, nextChunkId, SPLIT_STATUS } from './planModel';
 import { BUSY, useBusy, usePlanPane, useStarting } from './PlanPaneContext';
 import { usePlansActions } from './PlansContext';
 import { useArrived } from '../../hooks/useArrived';
@@ -153,7 +153,8 @@ export function ChunkRow({ plan, chunk, open, onToggle, primary = true, uncommit
       action: { label: 'undo', onClick: () => restoreChunk(repoRoot, plan.id, chunk, index) },
     });
   };
-  const canImplement = startable && !piloted && !busy;
+  const splitting = plan.split === SPLIT_STATUS.RUNNING;
+  const canImplement = startable && !piloted && !busy && !splitting;
   const canReview = implemented && chunk.commits?.length > 0 && !busy;
   const pending = chunk.status === CHUNK_STATUS.PENDING;
   const handing = chunk.status === CHUNK_STATUS.IN_PROGRESS && !piloted && !busy;
@@ -201,10 +202,10 @@ export function ChunkRow({ plan, chunk, open, onToggle, primary = true, uncommit
         <PanelButton
           icon={Play}
           onClick={() => pane.implement(plan, chunk)}
-          disabled={busy}
+          disabled={busy || splitting}
           // Primary when it's the pane's main key; otherwise outlined, a step above the ghost tools.
           variant={isNext && primary ? 'default' : 'outline'}
-          title="Send this chunk to the tab's agent"
+          title={splitting ? 'Wait for the split' : "Send this chunk to the tab's agent"}
         >
           implement
         </PanelButton>
