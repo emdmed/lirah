@@ -70,6 +70,16 @@ pub async fn run_git_command(repo_path: String, args: Vec<String>) -> Result<Str
 
 const DEFAULT_PROMPT: &str = "Generate a concise conventional commit message for this diff. Reply with ONLY the commit message, no explanation, no markdown formatting, no backticks:";
 
+/// Keeps diffs under ~100KB, cut on a char boundary so multi-byte text can't panic.
+fn truncate_diff(diff: &str) -> String {
+    let max = 100_000;
+    if diff.len() <= max {
+        return diff.to_string();
+    }
+    let cut = diff.floor_char_boundary(max);
+    format!("{}\n\n... (diff truncated, showing first {} bytes)", &diff[..cut], cut)
+}
+
 #[tauri::command]
 pub async fn generate_commit_message(
     project_dir: String,
@@ -106,57 +116,42 @@ pub async fn generate_commit_message(
             })
             .unwrap_or_else(|| DEFAULT_PROMPT.to_string());
 
-        // Truncate diff if too large (keep it under ~100KB for safety)
-        let max_diff_size = 100_000;
-        let truncated_diff = if diff.len() > max_diff_size {
-            format!(
-                "{}\n\n... (diff truncated, showing first {} characters)",
-                &diff[..max_diff_size],
-                max_diff_size
-            )
-        } else {
-            diff.to_string()
-        };
+        let full_prompt = format!("{}\n\n{}", base_prompt, truncate_diff(&diff));
 
-        let full_prompt = format!("{}\n\n{}", base_prompt, truncated_diff);
-        let escaped_prompt = full_prompt.replace('\'', "'\\''");
-
-        // Try with free model first
+        // The prompt goes on stdin, never into the shell string; the login shell
+        // only supplies PATH. Try the free model first.
         let (command, fallback_command) = match cli.as_str() {
-            "opencode" => (
-                format!("opencode run -m opencode/glm-5-free '{}'", escaped_prompt),
-                Some(format!(
-                    "opencode run -m opencode/minimax '{}'",
-                    escaped_prompt
-                )),
-            ),
-            "claude" | "claude-code" => (
-                format!("claude --model sonnet --print '{}'", escaped_prompt),
-                None,
-            ),
-            _ => (
-                format!("claude --model sonnet --print '{}'", escaped_prompt),
-                None,
-            ),
+            "opencode" => ("opencode run -m opencode/glm-5-free", Some("opencode run -m opencode/minimax")),
+            _ => ("claude --model sonnet --print", None),
         };
 
-        let run = |script: &str| {
-            crate::util::run_capture(
-                crate::util::login_shell_command(script)
-                    .current_dir(&project_dir)
-                    .env("TERM", "xterm-256color"),
-            )
-            .map(|out| out.trim().to_string())
-            .map_err(|e| format!("LLM command failed: {}", e))
+        let run = |cmd: &str| {
+            crate::plans::claude_print(cmd, &project_dir, &full_prompt)
+                .map(|out| out.trim().to_string())
+                .map_err(|e| format!("LLM command failed: {}", e))
         };
 
         // First attempt with the free model; if it fails and there is a fallback
         // (paid model), try that silently and report its error instead.
-        match (run(&command), fallback_command) {
+        match (run(command), fallback_command) {
             (Ok(out), _) => Ok(out),
-            (Err(_), Some(fallback)) => run(&fallback),
+            (Err(_), Some(fallback)) => run(fallback),
             (Err(e), None) => Err(e),
         }
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::truncate_diff;
+
+    #[test]
+    fn truncate_diff_cuts_before_a_char_straddling_the_limit() {
+        let diff = format!("{}é{}", "a".repeat(99_999), "b".repeat(10));
+        let out = truncate_diff(&diff);
+        assert!(out.starts_with(&"a".repeat(99_999)));
+        assert!(!out.contains('é'));
+        assert!(out.ends_with("showing first 99999 bytes)"));
+    }
 }

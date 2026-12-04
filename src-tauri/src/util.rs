@@ -133,21 +133,6 @@ fn read_terminal_path() -> Option<String> {
     (!path.is_empty()).then(|| path.to_string())
 }
 
-/// Run `cmd` to completion. Ok(stdout) when it succeeds; otherwise Err with
-/// what it printed: stdout, or stderr when stdout is empty, since CLIs differ
-/// in where they report errors. A command that can't start is an Err too.
-pub fn run_capture(cmd: &mut Command) -> Result<String, String> {
-    let output = cmd.output().map_err(|e| format!("Failed to start: {}", e))?;
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    if output.status.success() {
-        return Ok(stdout);
-    }
-    if !stdout.is_empty() {
-        return Err(stdout);
-    }
-    Err(String::from_utf8_lossy(&output.stderr).to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,7 +147,7 @@ mod tests {
         let mut cmd = hidden_command("sh");
         #[cfg(not(windows))]
         cmd.args(["-c", "echo hi"]);
-        assert_eq!(run_capture(&mut cmd).unwrap().trim(), "hi");
+        assert_eq!(String::from_utf8_lossy(&cmd.output().unwrap().stdout).trim(), "hi");
     }
 
     #[test]
@@ -179,6 +164,6 @@ mod tests {
 
     #[test]
     fn hidden_command_reports_a_missing_program() {
-        assert!(run_capture(&mut hidden_command("lirah-no-such-program")).is_err());
+        assert!(hidden_command("lirah-no-such-program").output().is_err());
     }
 }
