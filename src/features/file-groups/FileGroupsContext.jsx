@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { loadJson } from '../../lib/storage';
 import { getCurrentWorkspaces, workspaceListStore } from '../../lib/workspaceStore';
+import { FILE_STATE_ORDER } from '../../components/textarea-panel/FileStateSelector';
 
 // User-facing name: "context sets" — saved, named context (file selections) per
 // project, kept per workspace in workspaces/<id>/context-sets.json. In code they
@@ -11,22 +12,27 @@ const OLD_STORAGE_KEY = 'nevo-terminal:file-groups'; // only seeds a workspace, 
 const store = workspaceListStore('context-sets.json', 'contextSets');
 const MAX_GROUPS = 100;
 
-function validateGroups(groups) {
+// Bad file entries are dropped one by one; a set is never lost for one bad entry.
+export function validateGroups(groups) {
   if (!Array.isArray(groups)) return [];
 
-  return groups.filter(g =>
-    g &&
-    typeof g.id === 'string' &&
-    typeof g.name === 'string' &&
-    typeof g.projectPath === 'string' &&
-    Array.isArray(g.files) &&
-    g.name.trim() !== '' &&
-    g.files.every(f =>
-      f &&
-      typeof f.relativePath === 'string' &&
-      ['modify', 'do-not-modify', 'use-as-example'].includes(f.state)
+  return groups
+    .filter(g =>
+      g &&
+      typeof g.id === 'string' &&
+      typeof g.name === 'string' &&
+      typeof g.projectPath === 'string' &&
+      Array.isArray(g.files) &&
+      g.name.trim() !== ''
     )
-  );
+    .map(g => ({
+      ...g,
+      files: g.files.filter(f =>
+        f &&
+        typeof f.relativePath === 'string' &&
+        FILE_STATE_ORDER.includes(f.state)
+      ),
+    }));
 }
 
 export function FileGroupsProvider({ children }) {

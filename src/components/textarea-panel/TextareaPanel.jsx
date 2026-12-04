@@ -7,6 +7,7 @@ import { ProjectToolbar } from "./ProjectToolbar";
 import { PromptToolbar } from "./PromptToolbar";
 import { PromptModeLine } from "./PromptModeLine";
 import { ContextChips } from "./ContextChips";
+import { FILE_STATE_ORDER } from "./FileStateSelector";
 import { TextareaArea } from "./TextareaArea";
 import { PaneInfo } from "../PaneInfo";
 import { PaneLegend } from "../instrument/PaneLegend";
@@ -14,7 +15,6 @@ import { InputModeSwitch } from "./ModeSegment";
 import { useSeededSetting } from "../../features/settings/settingsStore";
 import { useSkillHints } from "../../features/agent-view/useSkillHints";
 
-const FILE_STATES = ['modify', 'do-not-modify', 'use-as-example'];
 const NO_RESULTS = [];
 const NO_REPOS = [];
 
@@ -147,10 +147,10 @@ export const TextareaPanel = memo(function TextareaPanel({
             onToggleFile(selectedFile.path);
           }
           const currentState = (fileStates && fileStates.get(selectedFile.path)) || 'modify';
-          const currentIndex = FILE_STATES.indexOf(currentState);
+          const currentIndex = FILE_STATE_ORDER.indexOf(currentState);
           const direction = e.key === 'ArrowRight' ? 1 : -1;
-          const nextIndex = (currentIndex + direction + FILE_STATES.length) % FILE_STATES.length;
-          onSetFileState(selectedFile.path, FILE_STATES[nextIndex]);
+          const nextIndex = (currentIndex + direction + FILE_STATE_ORDER.length) % FILE_STATE_ORDER.length;
+          onSetFileState(selectedFile.path, FILE_STATE_ORDER[nextIndex]);
           return;
         }
       }

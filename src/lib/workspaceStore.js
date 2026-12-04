@@ -154,12 +154,17 @@ export function saveWorkspaces(state) {
 export function workspaceListStore(file, key) {
   const rel = (id) => `workspaces/${id}/${file}`;
   const written = new Map(); // workspace id -> JSON last read or written
+  const failed = new Set(); // workspaces whose file failed to load: never saved over this session
   return {
     rel,
     /** Every workspace's items. `legacy()` seeds the active workspace while no workspace has the file. */
     async load(legacy) {
       const { workspaces, activeWorkspaceId } = current;
-      const docs = await Promise.all(workspaces.map((w) => load(rel(w.id)).catch(() => null)));
+      const docs = await Promise.all(workspaces.map((w) => load(rel(w.id)).catch((error) => {
+        console.warn(`Failed to read ${rel(w.id)}, leaving it untouched:`, error);
+        failed.add(w.id);
+        return null;
+      })));
       const items = [];
       docs.forEach((doc, i) => {
         if (!doc) return;
@@ -169,7 +174,7 @@ export function workspaceListStore(file, key) {
         items.push(...list.map((item) => ({ ...item, workspaceId: id })));
       });
       const seedId = activeWorkspaceId ?? workspaces[0]?.id;
-      if (docs.some(Boolean) || !seedId) return items;
+      if (docs.some(Boolean) || failed.size || !seedId) return items;
       return (await legacy()).map((item) => ({ ...item, workspaceId: seedId }));
     },
     /** Write the files whose list changed. */
@@ -177,7 +182,7 @@ export function workspaceListStore(file, key) {
       for (const { id } of current.workspaces) {
         const list = items.filter((item) => item.workspaceId === id).map(({ workspaceId, ...item }) => item);
         const json = JSON.stringify(list);
-        if (json === (written.get(id) ?? '[]')) continue;
+        if (failed.has(id) || json === (written.get(id) ?? '[]')) continue;
         written.set(id, json);
         save(rel(id), { [key]: list }).catch((error) => console.warn(`Failed to write ${rel(id)}:`, error));
       }

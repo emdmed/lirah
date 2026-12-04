@@ -81,3 +81,23 @@ it('workspaceListStore seeds the active workspace once and writes only live, cha
   const again = await ws.workspaceListStore('jobs/jobs.json', 'jobs').load(async () => [{ id: 'old' }]);
   expect(again).toEqual([{ id: 'j1', workspaceId: 'w2' }]); // a file exists: no re-seed
 });
+
+it('workspaceListStore never saves over a file that failed to load, but still writes a missing one', async () => {
+  vi.resetModules();
+  const ws = await import('./workspaceStore.js');
+  await ws.initWorkspaces(); // w1, w2; active w2
+  const { flush } = await import('./fileStore.js');
+  const bad = { sets: 'unreadable', version: 1, revision: 1 };
+  disk.set('workspaces/w1/sets.json', bad);
+  const core = await import('@tauri-apps/api/core');
+  const read = core.invoke;
+  const spy = vi.spyOn(core, 'invoke').mockImplementation((cmd, args) =>
+    cmd === 'store_read' && args.rel === 'workspaces/w1/sets.json' ? Promise.reject(new Error('corrupt')) : read(cmd, args));
+  const store = ws.workspaceListStore('sets.json', 'sets');
+  expect(await store.load(async () => [{ id: 'legacy' }])).toEqual([]); // no seed over a failed file
+  store.save([{ id: 'x', workspaceId: 'w1' }, { id: 'y', workspaceId: 'w2' }]);
+  await flush();
+  expect(disk.get('workspaces/w1/sets.json')).toBe(bad);
+  expect(disk.get('workspaces/w2/sets.json').sets).toEqual([{ id: 'y' }]);
+  spy.mockRestore();
+});
