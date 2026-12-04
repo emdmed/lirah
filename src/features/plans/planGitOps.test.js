@@ -12,7 +12,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   }),
 }));
 
-const { adoptedFacts, captureBaseShas, chunkCommits, planReviewRanges, withFixCommits } = await import('./planGitOps');
+const { adoptedFacts, captureBaseShas, chunkCommits, planReviewRanges, strayCommits, withFixCommits } = await import('./planGitOps');
 const { noGitConfig } = await import('./planModel');
 
 const plan = { id: 'p1', repoRoot: '/r', chunks: [] };
@@ -25,9 +25,11 @@ describe('commits made ahead of the run', () => {
     expect(calls[0]).toEqual(['log', '--format=%H', '--fixed-strings', '--grep=Plan-Chunk: p1/c4']);
   });
 
-  it('leaves a rolled-back chunk with no base or start unsearched: its reverted commits still carry the trailer', async () => {
+  it('leaves a rolled-back chunk unsearched, even with a base and commits in range: its reverted commits still carry the trailer', async () => {
     calls.length = 0;
-    expect(await chunkCommits(plan, { id: 'c4', status: 'rolled-back' })).toEqual({});
+    const chunk = { id: 'c4', status: 'rolled-back', baseShas: { '/r': 'base0' }, startedAt: 1 };
+    expect(await chunkCommits(plan, chunk)).toEqual({});
+    expect(await strayCommits(plan, chunk, ['/other'])).toEqual({});
     expect(calls).toEqual([]);
   });
 

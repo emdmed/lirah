@@ -24,6 +24,8 @@ const sinceArg = (chunk) => `--since=@${Math.floor((chunk.startedAt ?? Date.now(
  * still carry the trailer.
  */
 export async function chunkCommits(plan, chunk) {
+  // Its reverted commits still carry the trailer; finding them would mark it implemented again.
+  if (chunk.status === CHUNK_STATUS.ROLLED_BACK) return {};
   const bases = chunkBases(plan, chunk);
   const commitsByRepo = {};
   for (const repo of planGit(plan).repos) {
@@ -106,6 +108,7 @@ export async function adoptedFacts(plan, commitsByRepo) {
  * works beyond the plan's repos. root -> { shas (oldest first), base }.
  */
 export async function strayCommits(plan, chunk, roots) {
+  if (chunk.status === CHUNK_STATUS.ROLLED_BACK) return {};
   const known = new Set(planGit(plan).repos.flatMap((r) => [r.root, workPath(r)]));
   const found = {};
   for (const root of new Set(roots)) {
