@@ -420,13 +420,19 @@ pub async fn spawn_hidden_terminal(
 }
 
 #[tauri::command]
-pub fn start_commit_watcher(
+pub async fn start_commit_watcher(
     repo_path: String,
     app: AppHandle,
-    store: tauri::State<CommitWatcherStore>,
+    store: tauri::State<'_, CommitWatcherStore>,
 ) -> Result<(), String> {
     let path = PathBuf::from(&repo_path);
-    crate::commit_watcher::start_watcher(path, app, store.inner().clone())
+    let store = store.inner().clone();
+    crate::ipc::blocking("start_commit_watcher", move || {
+        crate::commit_watcher::start_watcher(path, store, move |payload| {
+            let _ = app.emit("commit-detected", payload);
+        })
+    })
+    .await
 }
 
 #[tauri::command]

@@ -59,6 +59,15 @@ pub(crate) fn resolve_git_dir(work_tree: &Path) -> Option<PathBuf> {
     })
 }
 
+/// Directory holding a repo's shared refs: for a linked worktree, the main
+/// repo's `.git` (named by its `commondir` file), else `git_dir` itself.
+pub(crate) fn common_git_dir(git_dir: &Path) -> PathBuf {
+    match fs::read_to_string(git_dir.join("commondir")) {
+        Ok(rel) => git_dir.join(rel.trim()),
+        Err(_) => git_dir.to_path_buf(),
+    }
+}
+
 /// Branch checked out in `work_tree`, or None when HEAD is detached.
 fn branch_from_head(head: &str) -> Option<String> {
     head.trim()
