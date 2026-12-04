@@ -17,6 +17,7 @@ vi.mock('../../lib/fileStore', () => ({
   load: async (rel) => structuredClone(files[rel]),
   save: async () => {},
   remove: async () => {},
+  cancel: () => {},
   onExternalChange: () => () => {},
 }));
 

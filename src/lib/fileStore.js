@@ -8,7 +8,7 @@ const revisions = new Map(); // rel -> revision last read or written
 const queues = new Map(); // rel -> tail promise, so writes to one file never race each other
 const pending = new Map(); // rel -> { apply, timer, waiters } for debounced saves
 
-const toApply = (data) => (typeof data === 'function' ? data : () => data);
+const toApply = (data) => (typeof data === 'function' ? Object.assign((cur) => data(cur), { updater: true }) : () => data);
 
 /** Read a file. Returns `fallback` if it does not exist. */
 export async function load(rel, fallback = null) {
@@ -23,8 +23,9 @@ async function write(rel, apply) {
   try {
     doc = await invoke('store_write', { rel, data: apply(undefined), expectedRevision });
   } catch (err) {
-    if (err?.kind !== 'conflict') throw err;
-    // Someone else wrote the file: re-apply on top of what is there now, once.
+    // A plain value would overwrite what someone else wrote: let their change win.
+    if (err?.kind !== 'conflict' || !apply.updater) throw err;
+    // Someone else wrote the file: re-apply the updater on top of what is there now, once.
     const current = err.current ?? null;
     doc = await invoke('store_write', { rel, data: apply(current), expectedRevision: current?.revision ?? 0 });
   }
@@ -50,7 +51,7 @@ export function save(rel, data, { debounce } = {}) {
   const fn = toApply(data);
   const entry = {
     // Debounced updaters compose so none of them is lost.
-    apply: prev && typeof data === 'function' ? (cur) => fn(prev.apply(cur)) : fn,
+    apply: prev && fn.updater ? Object.assign((cur) => fn(prev.apply(cur)), { updater: prev.apply.updater }) : fn,
     waiters: prev?.waiters ?? [],
   };
   entry.timer = setTimeout(() => flushOne(rel), debounce);
@@ -89,15 +90,19 @@ export function list(rel) {
   return invoke('store_list', { rel });
 }
 
+/** Drop the debounced save queued for `rel`, if any; its callers get null. */
+export function cancel(rel) {
+  const entry = pending.get(rel);
+  if (!entry) return;
+  clearTimeout(entry.timer);
+  pending.delete(rel);
+  entry.waiters.forEach((w) => w.resolve(null));
+}
+
 /** Delete a file or a folder, dropping pending saves for it or anything inside it. */
 export async function remove(rel) {
   const inside = (key) => key === rel || key.startsWith(`${rel}/`);
-  for (const [key, entry] of pending) {
-    if (!inside(key)) continue;
-    clearTimeout(entry.timer);
-    pending.delete(key);
-    entry.waiters.forEach((w) => w.resolve(null));
-  }
+  [...pending.keys()].filter(inside).forEach(cancel);
   await Promise.allSettled([...queues].filter(([key]) => inside(key)).map(([, q]) => q));
   await invoke('store_delete', { rel });
   for (const key of revisions.keys()) if (inside(key)) revisions.set(key, 0);

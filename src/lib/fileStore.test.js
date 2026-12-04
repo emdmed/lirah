@@ -7,7 +7,7 @@ vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ onCloseRequested: (h) => { closeHandler = h; } }),
 }));
 
-const { load, save, flush, remove, onExternalChange, reloadChanged } = await import('./fileStore.js');
+const { load, save, flush, remove, cancel, onExternalChange, reloadChanged } = await import('./fileStore.js');
 
 // A fake disk: one file per rel, with the same revision rules as store.rs.
 let disk;
@@ -43,8 +43,24 @@ describe('fileStore', () => {
 
   it('gives up after one retry', async () => {
     invoke.mockRejectedValue({ kind: 'conflict', current: null });
-    await expect(save('x.json', { a: 1 })).rejects.toEqual({ kind: 'conflict', current: null });
+    await expect(save('x.json', () => ({ a: 1 }))).rejects.toEqual({ kind: 'conflict', current: null });
     expect(invoke).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws on conflict for a snapshot write, keeping the file on disk', async () => {
+    await load('p.json');
+    disk.set('p.json', { n: 'cli', version: 1, revision: 3 });
+    await expect(save('p.json', { n: 'app' })).rejects.toMatchObject({ kind: 'conflict' });
+    expect(disk.get('p.json').n).toBe('cli');
+    expect(invoke).toHaveBeenCalledTimes(2); // read, conflicting write, no retry
+  });
+
+  it('cancel drops a queued save and resolves it with null', async () => {
+    const p = save('q.json', { n: 1 }, { debounce: 10_000 });
+    cancel('q.json');
+    expect(await p).toBeNull();
+    await flush();
+    expect(disk.has('q.json')).toBe(false);
   });
 
   it('coalesces debounced saves and flush writes them now', async () => {

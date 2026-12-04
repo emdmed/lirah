@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { list, load, onExternalChange, remove, save } from '../../lib/fileStore';
+import { cancel, list, load, onExternalChange, remove, save } from '../../lib/fileStore';
 import { normalizeLoadedPlan, planDir } from './planModel';
 import { pathSegments } from '../../utils/pathUtils';
 
@@ -70,6 +70,7 @@ export function usePlanStore({ onLoad } = {}) {
   useEffect(() => onExternalChange(
     (rel) => /^plans\/\d{4}-\d{2}\/[^/]+\/plan\.json$/.test(rel),
     (doc, rel) => {
+      cancel(rel); // the disk wins over a queued save
       const [, , id] = pathSegments(rel);
       const { version, revision, ...raw } = doc ?? {};
       // Not normalizeLoadedPlan: that is for startup (it fails running splits, pauses autopilot).

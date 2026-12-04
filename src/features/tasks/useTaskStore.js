@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { load, onExternalChange, save } from '../../lib/fileStore';
+import { cancel, load, onExternalChange, save } from '../../lib/fileStore';
 import { GLOBAL, normalizeTask } from './taskModel';
 import { pathSegments } from '../../utils/pathUtils';
 
@@ -56,10 +56,12 @@ export function useTaskStore() {
     return promise;
   }, []);
 
-  // A loaded list changed on disk (`lirah tasks add`): take the file's tasks.
+  // A loaded list changed on disk (`lirah tasks add`): take the file's tasks,
+  // dropping a queued save that would overwrite them.
   useEffect(() => onExternalChange(
     (rel) => rel === 'tasks/global.json' || /^workspaces\/[^/]+\/tasks\.json$/.test(rel),
     (doc, rel) => {
+      cancel(rel);
       const scope = rel === 'tasks/global.json' ? GLOBAL : pathSegments(rel)[1];
       if (!loadedRef.current.has(scope)) return;
       stateRef.current = { ...stateRef.current, [scope]: (Array.isArray(doc?.tasks) ? doc.tasks : []).map(normalizeTask) };
