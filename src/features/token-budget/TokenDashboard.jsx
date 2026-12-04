@@ -21,7 +21,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { TokenLineChart } from './token-dashboard/TokenLineChart';
 import { SessionEfficiencyPanel } from './token-dashboard/SessionEfficiencyPanel';
 import { UsageSummaryPanel } from './token-dashboard/UsageSummaryPanel';
-import { prepareChartData, calculateEfficiencyMetrics, prepareModelBreakdown, computeCost } from './dashboardData';
+import { prepareChartData, calculateEfficiencyMetrics, prepareModelBreakdown } from './dashboardData';
 import { exportToCSV, exportToJSON } from './exportData';
 import { formatCost } from './tokenCalculations';
 import { Fig29Spend } from './Fig29Spend';

@@ -2,14 +2,9 @@ import { invoke } from '@tauri-apps/api/core';
 import { format } from 'date-fns';
 import { groupByDay, groupByWeek, groupByMonth } from './timeRanges';
 import { getModelPricing, DEFAULT_MODEL } from '../../config/pricing';
+import { computeCostFromUsage } from './tokenCalculations';
 
 export { getModelPricing };
-
-export function computeCost(tokens, model, type = 'input') {
-  const pricing = getModelPricing(model);
-  const rate = pricing[type] || pricing.input;
-  return (tokens / 1000000) * rate;
-}
 
 export function prepareChartData(statsCache, timeRange = 'daily') {
   if (!statsCache || !statsCache.dailyActivity) {
@@ -22,19 +17,14 @@ export function prepareChartData(statsCache, timeRange = 'daily') {
     const outputTokens = (day.billable_output_tokens || day.output_tokens || 0);
     const cacheRead = (day.cache_read_input_tokens || day.cacheRead || 0);
     const cacheWrite = (day.cache_creation_input_tokens || day.cacheWrite || 0);
-    
-    const inputCost = computeCost(inputTokens, model, 'input');
-    const outputCost = computeCost(outputTokens, model, 'output');
-    const cacheReadCost = computeCost(cacheRead, model, 'cacheRead');
-    const cacheWriteCost = computeCost(cacheWrite, model, 'cacheWrite');
-    
+
     return {
       date: day.date,
       input: inputTokens,
       output: outputTokens,
       cacheRead: cacheRead,
       cacheWrite: cacheWrite,
-      cost: inputCost + outputCost + cacheReadCost + cacheWriteCost,
+      cost: computeCostFromUsage(day, model),
       model: day.model,
     };
   });
@@ -64,14 +54,9 @@ export function prepareModelBreakdown(statsCache) {
     const outputTokens = (day.billable_output_tokens || day.output_tokens || 0);
     const cacheRead = (day.cache_read_input_tokens || day.cacheRead || 0);
     const totalTokens = inputTokens + outputTokens + cacheRead;
-    
-    const inputCost = computeCost(inputTokens, model, 'input');
-    const outputCost = computeCost(outputTokens, model, 'output');
-    const cacheReadCost = computeCost(cacheRead, model, 'cacheRead');
-    const totalCost = inputCost + outputCost + cacheReadCost;
-    
+
     modelStats[model].tokens += totalTokens;
-    modelStats[model].cost += totalCost;
+    modelStats[model].cost += computeCostFromUsage(day, model);
   });
 
   return Object.values(modelStats);
@@ -108,7 +93,7 @@ export function calculateEfficiencyMetrics(statsCache, currentUsage = null) {
     outputTokens += output;
     cacheReadTokens += cacheRead;
     totalMessages += (day.message_count || 0);
-    totalCost += (day.cost || 0);
+    totalCost += computeCostFromUsage(day, day.model);
 
     const date = new Date(day.date);
     const dayName = format(date, 'EEEE');
@@ -121,7 +106,7 @@ export function calculateEfficiencyMetrics(statsCache, currentUsage = null) {
   // Data is sorted descending by date from the backend, so slice(0, 7) gets the most recent
   const last7Days = statsCache.dailyActivity.slice(0, 7);
   const avgDailyCost = last7Days.length > 0
-    ? last7Days.reduce((sum, d) => sum + (d.cost || 0), 0) / last7Days.length
+    ? last7Days.reduce((sum, d) => sum + computeCostFromUsage(d, d.model), 0) / last7Days.length
     : 0;
 
   const cacheHitRate = (inputTokens + cacheReadTokens) > 0
@@ -158,19 +143,4 @@ export async function getCurrentSessionData(sessionFilePath) {
     console.error('Failed to load session data:', error);
     return null;
   }
-}
-
-export function getBudgetRemaining(statsCache, budget) {
-  if (!budget || !statsCache) return { percentage: 0, remaining: 0 };
-  
-  const today = format(new Date(), 'yyyy-MM-dd');
-  const todayUsage = statsCache.dailyActivity
-    ?.filter(d => d.date === today)
-    ?.reduce((sum, d) => sum + (d.cost || 0), 0) || 0;
-  
-  const limit = budget.dailyLimit || Infinity;
-  const remaining = Math.max(0, limit - todayUsage);
-  const percentage = limit > 0 ? (remaining / limit) * 100 : 0;
-  
-  return { percentage, remaining };
 }

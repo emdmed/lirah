@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import cache from './dataCache';
-import { computeCost } from '../features/token-budget';
+import { computeCostFromUsage } from '../features/token-budget/tokenCalculations';
 
 export async function scanAllProjects(forceRefresh = false) {
   if (!forceRefresh) {
@@ -14,7 +14,6 @@ export async function scanAllProjects(forceRefresh = false) {
     path: p.path,
     name: p.name,
     totalTokens: p.total_tokens,
-    totalCost: p.total_cost,
     sessionCount: p.session_count,
     messageCount: p.message_count,
     lastActivity: p.last_activity,
@@ -32,16 +31,14 @@ export async function scanAllProjects(forceRefresh = false) {
       messageCount: s.message_count,
       timestamp: s.timestamp,
       tokens: s.input_tokens + s.output_tokens + s.cache_read_input_tokens,
-      cost: computeCost(s.input_tokens, s.model, 'input') +
-            computeCost(s.output_tokens, s.model, 'output') +
-            computeCost(s.cache_read_input_tokens, s.model, 'cacheRead'),
+      cost: computeCostFromUsage(s, s.model),
       project: p.name,
     })),
-  }));
+  })).map(p => ({ ...p, totalCost: p.sessions.reduce((n, s) => n + s.cost, 0) }));
 
   const totals = {
     allProjectsTokens: raw.totals.all_projects_tokens,
-    allProjectsCost: raw.totals.all_projects_cost,
+    allProjectsCost: projects.reduce((n, p) => n + p.totalCost, 0),
     totalSessions: raw.totals.total_sessions,
   };
 

@@ -12,12 +12,10 @@ export { useTokenUsage } from './useTokenUsage';
 // Utilities - Dashboard Data
 export {
   getModelPricing,
-  computeCost,
   prepareChartData,
   prepareModelBreakdown,
   calculateEfficiencyMetrics,
-  getCurrentSessionData,
-  getBudgetRemaining
+  getCurrentSessionData
 } from './dashboardData';
 
 // Utilities - Export Data

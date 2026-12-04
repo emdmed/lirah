@@ -26,7 +26,7 @@ export function UsageSummaryPanel({ sessionData, tokenUsage, colors = {} }) {
   const outputTokens = tokenUsage?.billable_output_tokens || sessionData?.outputTokens || 0;
   const cacheReads = sessionData?.cacheReads || 0;
   const model = sessionData?.model || tokenUsage?.model || DEFAULT_MODEL;
-  const totalCost = tokenUsage?.totalCost || calculateCost({ inputTokens, outputTokens, cacheReadInputTokens: cacheReads }, model);
+  const totalCost = calculateCost({ inputTokens, outputTokens, cacheReadInputTokens: cacheReads }, model);
 
   const modelDisplay = model.toLowerCase().includes('opus') ? 'Opus' : model.toLowerCase().includes('sonnet') ? 'Sonnet' : model;
 

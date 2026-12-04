@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { formatCost, formatTokenCount } from '../tokenCalculations';
-import { computeCost } from '../dashboardData';
+import { calculateCost } from '../../../config/pricing';
 
 // What a short Opus session would have cost on the current Sonnet.
 const SONNET_MODEL = 'claude-sonnet-5';
@@ -47,9 +47,12 @@ export function ModelInsights({ sessions, projects, colors }) {
     if (overkillSessions.length > 0) {
       const savings = overkillSessions.reduce((sum, s) => {
         const opusCost = s.cost || 0;
-        const sonnetCost = computeCost(s.inputTokens || 0, SONNET_MODEL, 'input') +
-                          computeCost(s.outputTokens || 0, SONNET_MODEL, 'output') +
-                          computeCost(s.cacheReadTokens || 0, SONNET_MODEL, 'cacheRead');
+        const sonnetCost = calculateCost({
+          inputTokens: s.inputTokens,
+          outputTokens: s.outputTokens,
+          cacheReadInputTokens: s.cacheReadTokens,
+          cacheCreationInputTokens: s.cacheCreationTokens,
+        }, SONNET_MODEL);
         return sum + (opusCost - sonnetCost);
       }, 0);
 
