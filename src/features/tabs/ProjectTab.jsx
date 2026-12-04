@@ -1108,7 +1108,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
 
   return (
     <TokenBudgetProvider workspaceId={workspaceId} tokenUsageStore={tokenUsageStore} projectStats={projectStats} projectPath={currentPath}>
-    <SidebarProvider open={sidebar.sidebarOpen} onOpenChange={sidebar.setSidebarOpen} className={`min-h-0 flex-1 ${sidebar.isResizing ? 'select-none' : ''}`} style={{ height: '100%' }}>
+    <SidebarProvider className={`min-h-0 flex-1 ${sidebar.isResizing ? 'select-none' : ''}`} style={{ height: '100%' }}>
       <Layout
         rightGutter={(zenMode && rightEdge) || planning}
         sidebar={
