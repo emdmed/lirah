@@ -12,12 +12,11 @@ import { planRootOf, TASK_STATUS } from './taskModel';
 
 const POLL_MS = 4000;
 
-// The agent is still on its turn: the plan file may be rewritten yet.
+// The agent is still on its turn (or stopped on a permission prompt): the plan
+// file may be rewritten yet, and a prompt typed now would not be read as one.
 const BUSY_STATES = new Set(['working', 'permission']);
-function agentBusy(tabId) {
-  const session = tabId && getTabSession(tabId);
-  return !!session && BUSY_STATES.has(getAgentHookState(session)?.state);
-}
+export const agentBusy = (state) => BUSY_STATES.has(state);
+const tabAgentBusy = (tabId) => !!tabId && agentBusy(getAgentHookState(getTabSession(tabId))?.state);
 
 /**
  * Follows each sent task to its plan, across every loaded task list:
@@ -85,7 +84,7 @@ export function useTaskPlanLinks(tasksByScope, updateTask, importTaskPlan) {
     let cancelled = false;
 
     const autoImport = async (scope, task) => {
-      if (importing.current.has(task.id) || agentBusy(task.planTabId)) return;
+      if (importing.current.has(task.id) || tabAgentBusy(task.planTabId)) return;
       if (findPlanRef.current(task) !== null) return; // already imported, or plans not loaded
       const source = await readPlanSource(task.planPath).catch(() => null);
       if (cancelled || !source?.trim()) return;

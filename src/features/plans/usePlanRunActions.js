@@ -9,6 +9,7 @@ import {
 import { planGit, workPath } from './planGit';
 import { subscribeAutopilotToggle, takeAutopilotToggle } from './plansPaneEvents';
 import { BUSY } from './PlanPaneContext';
+import { agentBusy } from '../tasks/useTaskPlanLinks';
 
 // How long a new plan terminal's Claude has to report in. Long enough for a first-run
 // "trust this folder?" prompt in a fresh worktree.
@@ -68,11 +69,14 @@ export function usePlanRunActions({
         destructive: false,
       });
     }
-    if (agent.state === 'working' || other) {
+    if (agentBusy(agent.state) || other) {
+      const permission = !other && agent.state === 'permission';
       return confirm({
-        title: other ? `Chunk ${other.n} is still in progress` : 'The agent is busy',
+        title: other ? `Chunk ${other.n} is still in progress`
+          : permission ? 'The agent is waiting on a permission prompt' : 'The agent is busy',
         description: other
           ? 'Starting another chunk now may mix their changes into one commit.'
+          : permission ? 'Answer it in the terminal first: the prompt could be typed into it.'
           : 'The prompt will be queued behind what the agent is doing.',
         confirmLabel: 'Send anyway',
         destructive: false,

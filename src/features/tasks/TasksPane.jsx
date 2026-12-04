@@ -31,6 +31,7 @@ import { GLOBAL, isOpen, planFilePath, planRootOf, splitTaskText, TASK_STATUS } 
 import { subscribeQuickTask, takeQuickTask } from './tasksPaneEvents';
 import { TASK_LAMP, TaskRow } from './TaskRow';
 import { useProjectScope } from './useProjectScope';
+import { agentBusy } from './useTaskPlanLinks';
 
 const PlanContextsDialog = lazyNamed(() => import('./PlanContextsDialog'), 'PlanContextsDialog');
 
@@ -143,11 +144,12 @@ export const TasksPane = memo(function TasksPane({ projectPath }) {
     const tabName = tab.customLabel || tab.label;
     // The prompt is typed into the terminal: make sure an agent is there to read it.
     const agent = getAgentHookState(getTabSession(activeTabId));
-    if (!agent || agent.state === 'working') {
+    if (!agent || agentBusy(agent.state)) {
       const ok = await confirm({
-        title: agent ? `The agent in ${tabName} is busy` : `No agent detected in ${tabName}`,
-        description: agent
-          ? 'The task will be queued behind what the agent is doing.'
+        title: !agent ? `No agent detected in ${tabName}`
+          : agent.state === 'permission' ? `The agent in ${tabName} is waiting on a permission prompt` : `The agent in ${tabName} is busy`,
+        description: agent?.state === 'permission' ? 'Answer it in the terminal first: the task could be typed into it.'
+          : agent ? 'The task will be queued behind what the agent is doing.'
           : 'The task is typed into this tab\'s terminal. Launch an agent there first (Ctrl+K), or send anyway if one is already running.',
         confirmLabel: 'Send anyway',
         destructive: false,

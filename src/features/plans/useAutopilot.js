@@ -13,6 +13,7 @@ import { buildNudgePrompt, parseBuildsOn, parseDecisions, parseStatusMarker, STA
 import { isPendingFix } from './planGitOps';
 import { requestPlanFocus } from './plansPaneEvents';
 import { useHookWatchdog } from './useHookWatchdog';
+import { agentBusy } from '../tasks/useTaskPlanLinks';
 
 // Auto-pilot (plan.autopilot) chains the chunks in one tab: each Stop with the
 // chunk's commit sends the next one. It stops to notify you when the plan is
@@ -223,7 +224,7 @@ export function useAutopilot({
     const res = await checkChunk(repoRoot, planId, current.id);
     if (res.error) return halt(repoRoot, planId, AUTOPILOT_STATUS.FAILED, HALT_REASON.GIT_ERROR, res.error);
     if (res.found) return advance(repoRoot, planId);
-    if (getAgentHookState(getTabSession(ap.tabId))?.state === 'working') return; // Its Stop will come.
+    if (agentBusy(getAgentHookState(getTabSession(ap.tabId))?.state)) return; // Its Stop will come, or the permission halt.
     await nudge(repoRoot, plan, current);
   }, [findPlan, advance, checkChunk, halt, nudge]);
 

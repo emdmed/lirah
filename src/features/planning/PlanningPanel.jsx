@@ -22,6 +22,7 @@ import { useRepoRoot } from '../plans/planRepoRoot';
 import { draftFiles, readPlanSource } from '../plans/usePlanFiles';
 import { MONTH_DIR } from '../plans/usePlanStore';
 import { getAgentHookState, subscribeAgentHooks } from '../tabs/agentHookState';
+import { agentBusy } from '../tasks/useTaskPlanLinks';
 import { getTabPrompt } from '../tabs/tabPrompts';
 import { getTabSession } from '../tabs/terminalActivity';
 import { useToast } from '../toast';
@@ -170,11 +171,12 @@ export function PlanningPanel({ tabId, tabName, projectPath, selectedFiles, addF
 
   // As the tasks pane's plan: the prompt is typed into the terminal, so ask first when no agent is there to read it.
   const agentReady = async () => {
-    if (agent && agent !== 'working') return true;
+    if (agent && !agentBusy(agent)) return true;
     return confirm({
-      title: agent ? `The agent in ${tabName} is busy` : `No agent detected in ${tabName}`,
-      description: agent
-        ? 'The prompt will be queued behind what the agent is doing.'
+      title: !agent ? `No agent detected in ${tabName}`
+        : agent === 'permission' ? `The agent in ${tabName} is waiting on a permission prompt` : `The agent in ${tabName} is busy`,
+      description: agent === 'permission' ? 'Answer it in the terminal first: the prompt could be typed into it.'
+        : agent ? 'The prompt will be queued behind what the agent is doing.'
         : 'The prompt is typed into this tab\'s terminal. Launch an agent there first (Ctrl+K), or send anyway if one is already running.',
       confirmLabel: 'Send anyway',
       destructive: false,
