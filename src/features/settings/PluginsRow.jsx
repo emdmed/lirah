@@ -4,6 +4,7 @@ import { Close } from '@/components/icons';
 import { PanelButton } from '../../components/instrument/PanelButton';
 import { ToggleSwitch } from '../../components/instrument/ToggleSwitch';
 import { useToast } from '../toast';
+import { basename } from '../../utils/pathUtils';
 import { useSetting } from './settingsStore';
 import { SETTINGS_ROW } from './settingsSections';
 import { DraftField, Row, SubRows } from './parts';
@@ -25,7 +26,7 @@ export function PluginsRow() {
     try {
       const folder = await openFolderPicker({ directory: true, multiple: false, title: 'Choose plugin folder' });
       if (typeof folder !== 'string' || !folder) return;
-      const name = folder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'plugin';
+      const name = basename(folder, 'plugin');
       const id = `${name}-${Date.now().toString(36)}`;
       setPlugins([...plugins, { id, name, folder, prompt: '', enabled: true }]);
       setOpenId(id);

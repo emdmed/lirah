@@ -1,12 +1,12 @@
 import { clock } from './ReviewBlock';
 import { dayLayout, dayNumbers } from './dayLayout';
 import { assumptionKey, flagKey } from './reviewState';
+import { plural } from '../../lib/plural';
 
 // What is still to review, above the feature rows: a day lists its open flags,
 // unchecked assumptions and untested changes, each led by its FIG.41 number;
 // a week only counts them.
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The open items of `changes`, as reviewState left them. */
 function openItems(changes, review) {

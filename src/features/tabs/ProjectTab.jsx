@@ -500,7 +500,7 @@ function ProjectTabInner({ draft, projectPath, customLabel, label, zenKey, right
     // (claude writes none for a session that never got a prompt).
     const transcript = settings.selectedCli === 'claude-code' ? getTabTranscript(tabId) : null;
     const resume = transcript && await invoke('path_exists', { path: transcript }).catch(() => false);
-    const resumeId = resume ? transcript.split(/[\\/]/).pop().replace(/\.jsonl$/, '') : null;
+    const resumeId = resume ? basename(transcript).replace(/\.jsonl$/, '') : null;
     return launchClaude(resumeId);
   });
 

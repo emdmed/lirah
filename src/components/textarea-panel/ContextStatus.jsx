@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useId, useMemo, useRef, useState, useSyncExterna
 import { cn } from "@/lib/utils";
 import { TokenCostEstimate } from "../../features/token-budget/TokenCostEstimate";
 import { basename } from "../../utils/pathUtils";
+import { plural } from "../../lib/plural";
 import { ProjectToolbar } from "./ProjectToolbar";
 import { TemplateSelector, TemplateMenuItems } from "./TemplateSelector";
 import { ContextChips } from "./ContextChips";
@@ -45,7 +46,6 @@ const GHOSTS = [
   { row: 'repos', label: 'repos', shortcut: 'Alt+4', pane: 4, title: "Link another tab's repo from the workspace pane" },
   { row: 'features', label: 'feature', shortcut: 'Alt+5', title: 'Pin a feature from the feature map' },
 ];
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const GHOST = "inline-flex items-center gap-1.5 h-5 shrink-0 font-mono text-[11px] leading-none text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:text-foreground";
 
 // One adder: `+ word`. A real button, so it can also be a menu's trigger.

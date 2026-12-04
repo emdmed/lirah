@@ -6,6 +6,7 @@ import { BookmarksDropdown } from '../features/bookmarks';
 import { Keycap } from './instrument/Keycap';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { basename } from '../utils/pathUtils';
 
 // A faint count after a filter key's label; nothing until the tree reports.
 const KeyCount = ({ value }) =>
@@ -37,7 +38,7 @@ export function SidebarHeader({
 }) {
   // While the search is focused it takes the whole row; the control bank hides.
   const [searchFocused, setSearchFocused] = useState(false);
-  const dirName = currentPath ? currentPath.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || currentPath : '';
+  const dirName = currentPath ? basename(currentPath, currentPath) : '';
   const searchWell = showSearch && (
     <div className="ins-well relative flex-1 min-w-16 flex items-center focus-within:outline focus-within:outline-1 focus-within:outline-[var(--ins-lamp)] focus-within:-outline-offset-1"
       onFocus={() => setSearchFocused(true)}

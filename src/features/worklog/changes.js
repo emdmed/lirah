@@ -1,3 +1,5 @@
+import { dayKey } from './weekGrid';
+
 // Worklog entries → changes: the runs of turns that built one thing. Turns run
 // together per Claude session (or per cwd, broken by a 20-minute gap, for
 // entries logged before start lines carried the session). A turn joins the
@@ -8,10 +10,6 @@ const GAP_MS = 20 * 60 * 1000;
 const SHIP = /^\s*ship (it|this)\b/i;
 const FOLLOW_UP = /^\s*(yes|yep|yeah|ok(ay)?|sure|continue|go( ahead| on)?|do it|apply\b|proceed|implement it)\b/i;
 
-const dayKey = (at) => {
-  const d = new Date(at);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 /**
  * `entries` (parseLog's, oldest first, one repo) → { changes, talk, talkItems, unmapped }.

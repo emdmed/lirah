@@ -4,7 +4,6 @@ import { formatTimer } from '../../lib/formatDuration';
 import { getSettings, setSetting, useSeededSetting } from '../settings/settingsStore';
 import { Agent, Archive, ChevronDown, ChevronRight, Collapse, Copy, Edit, Expand, Files, Jobs, Log, Plan, Play, Stop, Tasks, Trash, Undo, Upload, View, Warning } from '@/components/icons';
 import { PanelButton } from '../../components/instrument/PanelButton';
-import { invoke } from '@tauri-apps/api/core';
 import { cn } from '../../lib/utils';
 import { SubagentList } from '../../components/AgentSidebar';
 import { useSubagentContext } from '../../contexts/SubagentContext';
@@ -16,7 +15,7 @@ import { TabButton } from '../../components/instrument/TabButton';
 import { Keycap } from '../../components/instrument/Keycap';
 import { Span, SpanRuler, SpanScale } from '../../components/instrument/Span';
 import { jobsPaneRequest, requestTabsPane } from './jobsPane';
-import { groupRuns, jobSteps, runKey, stepBlocks, useAgentJobs } from './AgentJobsContext';
+import { groupRuns, jobOutputText, jobSteps, runKey, stepBlocks, useAgentJobs } from './AgentJobsContext';
 import { INK } from '../../components/instrument/figure/kit';
 import { useTick } from '../../hooks/useTick';
 import { usePageVisible } from '../../hooks/usePageVisible';
@@ -248,21 +247,12 @@ function RightSidebarPanel({ projectPath, onNewTab }) {
   };
 
   // Copy just the LLM output — no prompt, no metadata — so it can be pasted as a
-  // prompt elsewhere. Prefer the full on-disk log; fall back to the in-memory
-  // buffer (capped, so long jobs may be truncated).
+  // prompt elsewhere.
   const handleCopyOutput = async (id) => {
     const job = jobs.find((j) => j.id === id);
     if (!job) return;
     try {
-      let output = job.output.map((o) => o.chunk).join('\n');
-      if (job.logPath) {
-        try {
-          const full = await invoke('read_file_content', { path: job.logPath });
-          if (full.trim()) output = full.replace(/\n$/, '');
-        } catch {
-          // Log file missing — fall back to the in-memory buffer above.
-        }
-      }
+      const output = await jobOutputText(job);
       if (!output.trim()) {
         toast.info('No output to copy');
         return;

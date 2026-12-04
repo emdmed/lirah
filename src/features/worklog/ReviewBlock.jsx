@@ -1,11 +1,11 @@
 import { INK } from '../../components/instrument/figure';
 import { assumptionKey, flagKey } from './reviewState';
+import { plural } from '../../lib/plural';
 
 // A change's (or the talk row's) review: what the agent flagged, assumed and
 // decided, each line with its time and its own actions. Done lines go muted.
 
 export const clock = (at) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const OPEN = new Set(['open', 'unchecked']);
 const UNDOABLE = new Set(['asked', 'dismissed', 'right', 'wrong']); // 'answered' comes from a later prompt, not a mark
 

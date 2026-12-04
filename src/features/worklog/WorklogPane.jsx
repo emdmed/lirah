@@ -2,6 +2,7 @@ import { Fragment, lazy, Suspense, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { cn } from '../../lib/utils';
 import { basename } from '../../utils/pathUtils';
+import { plural } from '../../lib/plural';
 import { Scanner } from '../../components/instrument/Scanner';
 import { SegmentBank } from '../../components/instrument/SegmentBank';
 import {
@@ -32,7 +33,6 @@ const Markdown = lazy(() =>
 
 const day = (at) => new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 const time = (at) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const CAPS = 'font-[family-name:var(--font-legend)] text-[9.5px] uppercase tracking-wider text-faint';
 
 // One log entry as a TurnSignal mark: a dash, longer the longer the turn ran,

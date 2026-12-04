@@ -3,6 +3,7 @@ import { createEmitter } from '../../lib/createStore';
 import { load as loadFile, onExternalChange, save as saveFile } from '../../lib/fileStore';
 import { getWorkspaceData, setWorkspaceData } from '../../lib/workspaceStore';
 import { getLastAnyOutputAt } from '../tabs/terminalActivity';
+import { basename } from '../../utils/pathUtils';
 
 // App preferences in one module-level store, persisted to ~/.lirah/settings.json.
 // The old localStorage blob (SETTINGS_KEY) only seeds that file on first start
@@ -202,7 +203,7 @@ function cleanStartupProject(item) {
 function cleanPlugin(item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return undefined;
   if (typeof item.folder !== 'string' || !item.folder.trim()) return undefined;
-  const base = item.folder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'plugin';
+  const base = basename(item.folder, 'plugin');
   return {
     id: typeof item.id === 'string' && item.id ? item.id : base,
     name: typeof item.name === 'string' && item.name.trim() ? item.name : base,

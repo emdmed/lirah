@@ -87,6 +87,19 @@ export function relToRepo(job, p) {
   return job.cwd && p.startsWith(job.cwd + '/') ? p.slice(job.cwd.length + 1) : p;
 }
 
+// A job's output. Prefer the full on-disk log — the in-memory buffer is capped
+// at MAX_OUTPUT_LINES, so long jobs would otherwise lose their earliest output.
+export async function jobOutputText(job) {
+  const buffered = job.output.map((o) => o.chunk).join('\n');
+  if (!job.logPath) return buffered;
+  try {
+    const full = await invoke('read_file_content', { path: job.logPath });
+    return full.trim() ? full.replace(/\n$/, '') : buffered;
+  } catch {
+    return buffered; // Log file missing.
+  }
+}
+
 // Write a persistent markdown run log for a finished job, in its workspace
 // jobs folder so it survives app restarts.
 async function writeJobReport(job, { success, exitCode, endedAt }) {
@@ -98,17 +111,7 @@ async function writeJobReport(job, { success, exitCode, endedAt }) {
     const steps = jobSteps(job);
     const at = (job.stepIndex ?? 0) + 1;
 
-    // Prefer the full on-disk log — the in-memory buffer is capped at
-    // MAX_OUTPUT_LINES, so long jobs would otherwise lose their earliest output.
-    let outputText = job.output.map((o) => o.chunk).join('\n');
-    if (job.logPath) {
-      try {
-        const full = await invoke('read_file_content', { path: job.logPath });
-        if (full.trim()) outputText = full.replace(/\n$/, '');
-      } catch {
-        // Log file missing — fall back to the in-memory buffer above.
-      }
-    }
+    const outputText = await jobOutputText(job);
 
     const md = [
       `# ${job.label}`,

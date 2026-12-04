@@ -1,4 +1,4 @@
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+import { plural } from '../../lib/plural';
 
 /**
  * Everything the prompt carries, in a few words: `14 files + Bugfix`. Kept when the hook uses the context, so the status can still

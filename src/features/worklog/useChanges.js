@@ -8,6 +8,7 @@ import { groupChanges } from './changes';
 import { attachGit, loadCommits, loadReleases } from './changesGit';
 import { titleChanges } from './changesPrompt';
 import { reviewState } from './reviewState';
+import { dayKey } from './weekGrid';
 
 const ANSWERS = 'worklog/answers.json';
 const withAnswer = (doc, key, a) => {
@@ -17,12 +18,11 @@ const withAnswer = (doc, key, a) => {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const startOf = (key) => new Date(`${key}T00:00`).getTime(); // local midnight
 
 /** The 7 days ending on `now`'s day, as { from, to } ('YYYY-MM-DD', local). */
 export function weekRange(now = Date.now()) {
-  return { from: ymd(new Date(now - 6 * DAY_MS)), to: ymd(new Date(now)) };
+  return { from: dayKey(new Date(now - 6 * DAY_MS)), to: dayKey(new Date(now)) };
 }
 
 /**

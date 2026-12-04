@@ -9,6 +9,7 @@ import { SegmentBank } from '../../components/instrument/SegmentBank';
 import { EmptyPlate } from '../../components/EmptyState';
 import { INK, useFigureCompact } from '../../components/instrument/figure';
 import { errorMessage } from '../../lib/errorMessage';
+import { plural } from '../../lib/plural';
 import { basename, isAbsolute, joinPath } from '../../utils/pathUtils';
 import { useDialog } from '../dialogs/DialogProvider';
 import { useToast } from '../toast';
@@ -27,7 +28,6 @@ const TALK = '__talk';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MODES = [{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }];
 const noon = (key) => new Date(`${key}T12:00`).getTime(); // a step of whole days stays clear of DST
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const when = (at) => new Date(at).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // '19–25 NOV', or '28 OCT–3 NOV' across a month.

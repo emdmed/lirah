@@ -4,7 +4,7 @@ import { cn } from '../../lib/utils';
 import { plural } from '../../lib/plural';
 import { MiddleTruncate } from '../../components/MiddleTruncate';
 import { ContextMoon } from '../../components/instrument/ContextMoon';
-import { DiffBar } from '../../components/instrument/DiffBar';
+import { compactCount, DiffBar } from '../../components/instrument/DiffBar';
 import { activityLamp } from './tabActivity';
 import { RowAction } from './RowAction';
 import { isStoppedRun, rowKeys } from './rowKeys';
@@ -24,13 +24,6 @@ import { Fig42Rings } from '../token-budget/Fig42Rings';
 import { previousBreakdown } from '../token-budget/contextRings';
 import { useContextBreakdown } from '../token-budget/useContextBreakdown';
 import { isSettledPlan, TabPlanTier } from '../plans/TabPlanTier';
-
-// Line counts past four digits read as a size, not a number: +146812 → +147k.
-function compactCount(n) {
-  if (n < 10000) return String(n);
-  if (n < 1e6) return `${Math.round(n / 1000)}k`;
-  return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
-}
 
 // An auto commit stands in for the diff it is committing: a scanner while it
 // stages and writes the message, a lamp once the message waits for review.

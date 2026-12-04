@@ -217,8 +217,7 @@ const AGENTS = [
 
 const today = new Date();
 today.setHours(15, 20, 0, 0);
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const BUDGET_ROWS = [{ date: ymd(today), billable_input_tokens: 820_000, billable_output_tokens: 300_000 }];
+const BUDGET_ROWS = [{ date: dayKey(today), billable_input_tokens: 820_000, billable_output_tokens: 300_000 }];
 
 const LEVELS = { whole: 3400, symbols: 180, signatures: 620, skeleton: 1500 };
 

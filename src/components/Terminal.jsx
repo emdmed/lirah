@@ -8,6 +8,7 @@ import { ChevronLeft, Terminal as TerminalIcon } from '@/components/icons';
 import { ClaudeMark } from './ClaudeMark';
 import { tabCliLabel } from '../lib/agentClis';
 import { paneDragAware } from '../lib/paneDrag';
+import { basename } from '../utils/pathUtils';
 import { RuntimeMenu } from './RuntimeMenu';
 import { AgentView } from '../features/agent-view/AgentView';
 import { useAgentView } from '../features/agent-view/useAgentView';
@@ -76,7 +77,7 @@ export const Terminal = memo(forwardRef(({ theme, onSessionReady, onReady, onSea
     };
   }, [debouncedResize]);
 
-  const project = !name && !plan && projectDir?.split(/[\\/]/).filter(Boolean).pop();
+  const project = !name && !plan && projectDir && basename(projectDir);
 
   return (
     <div
